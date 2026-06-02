@@ -8,6 +8,7 @@ The existing macOS app remains in the repository root. This plugin is separate b
 
 ```bash
 npm install
+npm run build:helper
 npm run build
 ```
 
@@ -21,15 +22,12 @@ Then enable "Scenario Converter" in Obsidian's Community plugins settings.
 
 ## Current Scope
 
-- Parse the same basic scenario markup as the macOS app.
-- Ignore leading Obsidian YAML frontmatter.
-- Exclude `^^^^ ... ^^^^` note blocks.
-- Ignore `#` through `######` synopsis headings after the first excluded note block closes.
+- Use the local Swift PDF helper for high-fidelity output.
+- Reuse the macOS app's parser and PDF generator code.
 - Add commands:
   - `컨버팅 - 구형식`
   - `컨버팅 - 중앙 정렬식`
-- Preview the active note as screenplay HTML.
-- Export the preview to PDF from the preview modal.
+- Export the active note directly to PDF.
 - Configure the same editable style options as the macOS app.
 
-Precise Hollywood/Korean PDF layout is intentionally not implemented here yet.
+This is a local-only workflow. The Swift helper is required, so this is not suitable for mobile or ordinary community-plugin distribution.

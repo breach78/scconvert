@@ -18,4 +18,5 @@ Package.resolved
 # Obsidian plugin
 obsidian-plugin/node_modules/
 obsidian-plugin/main.js
+obsidian-plugin/bin/
 obsidian-plugin/data.json

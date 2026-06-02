@@ -6,6 +6,7 @@
   "main": "main.js",
   "scripts": {
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "build:helper": "mkdir -p bin && swiftc ../convert\\ scene/FormatType.swift ../convert\\ scene/ScriptElement.swift ../convert\\ scene/MarkdownParser.swift ../convert\\ scene/LayoutConfig.swift ../convert\\ scene/PDFGenerator.swift ../convert\\ scene/CenteredPDFGenerator.swift ../convert\\ scene/KoreanPDFGenerator.swift helper/main.swift -o bin/scconvert-helper",
     "dev": "node esbuild.config.mjs"
   },
   "devDependencies": {
