@@ -10,12 +10,28 @@ class MarkdownParser {
     func parse(_ text: String) -> [ScriptElement] {
         var elements: [ScriptElement] = []
         let lines = text.components(separatedBy: .newlines)
+        var isSkippingExcludedSection = false
+        var hasClosedExcludedSection = false
         
         for line in lines {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             
             // 빈 줄 무시
             if trimmed.isEmpty { continue }
+
+            if trimmed.hasPrefix("^^^^") {
+                if isSkippingExcludedSection {
+                    hasClosedExcludedSection = true
+                }
+                isSkippingExcludedSection.toggle()
+                continue
+            }
+
+            if isSkippingExcludedSection { continue }
+
+            if hasClosedExcludedSection && trimmed.hasPrefix("#") {
+                continue
+            }
             
             // 표지 정보 파싱 (포맷에 따라 다른 타입 사용)
             if trimmed.hasPrefix("######") {
