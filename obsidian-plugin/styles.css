@@ -1,0 +1,83 @@
+.scenario-converter-modal {
+  max-height: 75vh;
+  overflow: auto;
+}
+
+.scenario-converter-preview {
+  color: var(--text-normal);
+  font-family: var(--font-monospace);
+  line-height: 1.45;
+  font-size: var(--sc-font-size, 12pt);
+}
+
+.sc-page {
+  margin: 0 auto 24px;
+  max-width: 720px;
+  padding: 24px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.sc-cover-page {
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.sc-title {
+  font-weight: 700;
+}
+
+.sc-line {
+  margin: 0 0 10px;
+  white-space: pre-wrap;
+}
+
+.sc-scene-heading {
+  font-weight: var(--sc-scene-weight, 700);
+  text-transform: uppercase;
+}
+
+.sc-character {
+  margin-left: 42%;
+  font-weight: var(--sc-character-weight, 700);
+}
+
+.sc-format-korean .sc-character {
+  margin-left: var(--sc-korean-character-margin, 0);
+  text-align: var(--sc-korean-character-align, right);
+}
+
+.sc-dialogue {
+  margin-left: 25%;
+  max-width: 50%;
+}
+
+.sc-parenthetical {
+  margin-left: 32%;
+  max-width: 42%;
+}
+
+.sc-transition {
+  text-align: right;
+}
+
+.sc-centered {
+  text-align: center;
+}
+
+.scenario-converter-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sc-numbered-scene {
+  display: grid;
+  grid-template-columns: 32px 1fr 32px;
+  gap: 8px;
+}

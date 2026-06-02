@@ -1,0 +1,10 @@
+{
+  "id": "scenario-converter",
+  "name": "Scenario Converter",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Convert Fountain-style scenario notes into screenplay preview output.",
+  "author": "breach78",
+  "isDesktopOnly": false
+}
+
