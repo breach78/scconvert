@@ -1,0 +1,17 @@
+.DS_Store
+
+# Xcode user state
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+
+# Build products
+build/
+DerivedData/
+*.ipa
+*.dSYM/
+
+# Swift Package Manager
+.build/
+Package.resolved
+
