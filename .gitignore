@@ -10,6 +10,7 @@ build/
 DerivedData/
 *.ipa
 *.dSYM/
+dist/
 
 # Swift Package Manager
 .build/

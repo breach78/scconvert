@@ -94,6 +94,10 @@ export default class ScenarioConverterPlugin extends Plugin {
   }
 
   private getHelperPath(): string | null {
+    if (this.settings.helperPath) {
+      return this.settings.helperPath;
+    }
+
     const adapter = this.app.vault.adapter;
     if (!(adapter instanceof FileSystemAdapter) || !this.manifest.dir) {
       return null;
