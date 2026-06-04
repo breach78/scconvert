@@ -165,7 +165,7 @@ CUT TO:
         
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.pdf]
-        panel.nameFieldStringValue = "Scenario.pdf"
+        panel.nameFieldStringValue = defaultExportFilename()
         panel.canCreateDirectories = true
         
         panel.begin { response in
@@ -177,6 +177,36 @@ CUT TO:
                 }
             }
         }
+    }
+
+    private func defaultExportFilename() -> String {
+        let elements = MarkdownParser(formatType: config.formatType).parse(markdownText)
+        let title = elements.first(where: {
+            switch $0.type {
+            case .title, .coverTitle: return true
+            default: return false
+            }
+        })?.text
+        let revision = elements.first(where: {
+            switch $0.type {
+            case .revision, .coverVersion: return true
+            default: return false
+            }
+        })?.text
+        let name = [title, revision]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        let safeName = sanitizeFilename(name.isEmpty ? "Scenario" : name)
+
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyyMMdd_HHmm"
+        return "\(safeName)_\(formatter.string(from: Date())).pdf"
+    }
+
+    private func sanitizeFilename(_ value: String) -> String {
+        let invalidCharacters = CharacterSet(charactersIn: "/\\:?*\"<>|")
+        return value.components(separatedBy: invalidCharacters).joined()
     }
 }
 

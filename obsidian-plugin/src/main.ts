@@ -64,7 +64,8 @@ export default class ScenarioConverterPlugin extends Plugin {
       return;
     }
 
-    const outputPath = await choosePdfPath(file.basename, format);
+    const source = await this.app.vault.read(file);
+    const outputPath = await choosePdfPath(defaultExportName(source, file.basename));
     if (!outputPath) {
       return;
     }
@@ -74,7 +75,7 @@ export default class ScenarioConverterPlugin extends Plugin {
     const settingsPath = join(workingDir, "settings.json");
 
     try {
-      await writeFile(inputPath, await this.app.vault.read(file), "utf8");
+      await writeFile(inputPath, source, "utf8");
       await writeFile(settingsPath, JSON.stringify(this.settings), "utf8");
 
       await execFileAsync(helperPath, [
@@ -219,7 +220,34 @@ function addToggle(
       .onChange(onChange));
 }
 
-async function choosePdfPath(sourceName: string, format: ScenarioFormat): Promise<string | null> {
+function defaultExportName(source: string, fallbackName: string): string {
+  const content = stripFrontmatter(source);
+  const title = content.match(/^#(?!#)\s*(.+)$/m)?.[1]?.trim();
+  const revision = content.match(/^##(?!#)\s*(.+)$/m)?.[1]?.trim();
+  const baseName = [title, revision].filter(Boolean).join(" ") || fallbackName;
+  const safeName = baseName.replace(/[\/\\:?*"<>|]/g, "");
+  const now = new Date();
+  const timestamp = [
+    now.getFullYear(),
+    pad(now.getMonth() + 1),
+    pad(now.getDate()),
+    "_",
+    pad(now.getHours()),
+    pad(now.getMinutes())
+  ].join("");
+
+  return `${safeName}_${timestamp}.pdf`;
+}
+
+function stripFrontmatter(source: string): string {
+  return source.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n/, "");
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+async function choosePdfPath(defaultName: string): Promise<string | null> {
   const electron = window.require?.("electron") as ElectronApi | undefined;
   const dialog = electron?.remote?.dialog ?? electron?.dialog;
   if (!dialog?.showSaveDialog) {
@@ -227,10 +255,9 @@ async function choosePdfPath(sourceName: string, format: ScenarioFormat): Promis
     return null;
   }
 
-  const suffix = format === "korean" ? "구형식" : "중앙정렬식";
   const result = await dialog.showSaveDialog({
     title: "PDF 저장",
-    defaultPath: `${sourceName}-${suffix}.pdf`,
+    defaultPath: defaultName,
     filters: [{ name: "PDF", extensions: ["pdf"] }]
   });
 
