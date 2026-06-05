@@ -145,6 +145,11 @@ class ScenarioConverterSettingTab extends PluginSettingTab {
       await this.plugin.saveSettings();
     });
 
+    addToggle(containerEl, "트랜지션 볼드", this.plugin.settings.centeredIsTransitionBold, async (value) => {
+      this.plugin.settings.centeredIsTransitionBold = value;
+      await this.plugin.saveSettings();
+    });
+
     addToggle(containerEl, "오른쪽 씬 번호 표시", this.plugin.settings.centeredShowRightSceneNumber, async (value) => {
       this.plugin.settings.centeredShowRightSceneNumber = value;
       await this.plugin.saveSettings();
@@ -171,6 +176,11 @@ class ScenarioConverterSettingTab extends PluginSettingTab {
 
     addToggle(containerEl, "캐릭터 볼드", this.plugin.settings.koreanIsCharacterBold, async (value) => {
       this.plugin.settings.koreanIsCharacterBold = value;
+      await this.plugin.saveSettings();
+    });
+
+    addToggle(containerEl, "트랜지션 볼드", this.plugin.settings.koreanIsTransitionBold, async (value) => {
+      this.plugin.settings.koreanIsTransitionBold = value;
       await this.plugin.saveSettings();
     });
 

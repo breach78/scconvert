@@ -4,10 +4,12 @@ struct HelperSettings: Decodable {
     var centeredFontSize: Double?
     var centeredIsCharacterBold: Bool?
     var centeredIsSceneHeadingBold: Bool?
+    var centeredIsTransitionBold: Bool?
     var centeredShowRightSceneNumber: Bool?
     var koreanFontSize: Double?
     var koreanIsSceneBold: Bool?
     var koreanIsCharacterBold: Bool?
+    var koreanIsTransitionBold: Bool?
     var koreanCharacterAlignment: String?
 }
 
@@ -95,6 +97,9 @@ func apply(_ settings: HelperSettings?, to config: LayoutConfig) {
     if let value = settings.centeredIsSceneHeadingBold {
         config.centeredIsSceneHeadingBold = value
     }
+    if let value = settings.centeredIsTransitionBold {
+        config.centeredIsTransitionBold = value
+    }
     if let value = settings.centeredShowRightSceneNumber {
         config.centeredShowRightSceneNumber = value
     }
@@ -106,6 +111,9 @@ func apply(_ settings: HelperSettings?, to config: LayoutConfig) {
     }
     if let value = settings.koreanIsCharacterBold {
         config.koreanIsCharacterBold = value
+    }
+    if let value = settings.koreanIsTransitionBold {
+        config.koreanIsTransitionBold = value
     }
     if let value = settings.koreanCharacterAlignment {
         config.koreanCharacterAlignment = value == "left" ? .left : .right
@@ -128,4 +136,3 @@ func stripFrontmatter(from text: String) -> String {
 
     return lines.dropFirst(closingIndex + 1).joined(separator: "\n")
 }
-

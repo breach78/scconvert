@@ -121,8 +121,8 @@ class MarkdownParser {
                 continue
             }
             
-            // 트랜지션 (:로 끝나는 것)
-            if trimmed.hasSuffix(":") {
+            // 트랜지션
+            if isTransition(trimmed) {
                 elements.append(ScriptElement(type: .transition, text: trimmed))
                 continue
             }
@@ -139,5 +139,14 @@ class MarkdownParser {
         }
         
         return elements
+    }
+
+    private func isTransition(_ text: String) -> Bool {
+        if text.hasSuffix(":") {
+            return true
+        }
+
+        let uppercased = text.uppercased()
+        return uppercased == "FADE IN" || uppercased == "FADE OUT"
     }
 }

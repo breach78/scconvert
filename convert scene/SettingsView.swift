@@ -42,6 +42,7 @@ struct SettingsView: View {
                     stepperRow("폰트 크기", value: $config.centeredFontSize, step: 0.5)
                     toggleRow("씬 헤딩 볼드", value: $config.centeredIsSceneHeadingBold)
                     toggleRow("캐릭터 볼드", value: $config.centeredIsCharacterBold)
+                    toggleRow("트랜지션 볼드", value: $config.centeredIsTransitionBold)
                     toggleRow("오른쪽 씬 번호 표시", value: $config.centeredShowRightSceneNumber)
                 }
                 .padding(8)
@@ -70,6 +71,7 @@ struct SettingsView: View {
                     stepperRow("폰트 크기", value: $config.koreanFontSize, step: 0.5)
                     toggleRow("씬 헤딩 볼드", value: $config.koreanIsSceneBold)
                     toggleRow("캐릭터 볼드", value: $config.koreanIsCharacterBold)
+                    toggleRow("트랜지션 볼드", value: $config.koreanIsTransitionBold)
                     
                     Divider()
                     

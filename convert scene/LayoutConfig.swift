@@ -9,12 +9,14 @@ class LayoutConfig: ObservableObject {
     @Published var centeredFontSize: CGFloat = 12.0
     @Published var centeredIsCharacterBold: Bool = true
     @Published var centeredIsSceneHeadingBold: Bool = true
+    @Published var centeredIsTransitionBold: Bool = false
     @Published var centeredShowRightSceneNumber: Bool = false
     
     // MARK: - 한국식 설정
     @Published var koreanFontSize: CGFloat = 11.0
     @Published var koreanIsSceneBold: Bool = true
     @Published var koreanIsCharacterBold: Bool = true
+    @Published var koreanIsTransitionBold: Bool = false
     @Published var koreanCharacterAlignment: CharacterAlignment = .right
     
     enum CharacterAlignment: String, CaseIterable {

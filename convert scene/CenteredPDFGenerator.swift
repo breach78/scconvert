@@ -350,7 +350,7 @@ class CenteredPDFGenerator {
             shouldUseBold = true
             paragraphStyle.alignment = .center
         case .transition:
-            shouldUseBold = false
+            shouldUseBold = config.centeredIsTransitionBold
             text = text.uppercased()
             paragraphStyle.alignment = .right
         default:

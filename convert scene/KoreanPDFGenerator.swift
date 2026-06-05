@@ -383,6 +383,9 @@ class KoreanPDFGenerator {
             paragraphStyle.alignment = .left
             paragraphStyle.hyphenationFactor = 1.0
         case .transition:
+            if config.koreanIsTransitionBold {
+                font = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask)
+            }
             paragraphStyle.alignment = .right
         case .centered:
             font = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask)
