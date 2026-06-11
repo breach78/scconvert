@@ -229,16 +229,9 @@ class CenteredPDFGenerator {
         // [씬 헤딩 고아 방지]
         if element.type == .sceneHeading {
             let headingHeight = calculateHeight(of: attributedString, width: width)
-            var nextLineHeight: CGFloat = 0.0
-            if index + 1 < allElements.count {
-                let nextElem = allElements[index + 1]
-                let nextStr = createAttributedString(for: nextElem)
-                let nextHeight = calculateHeight(of: nextStr, width: getWidth(for: nextElem.type))
-                let maxContentHeight = pageHeight - LayoutConfig.CenteredLayout.marginTop - LayoutConfig.CenteredLayout.marginBottom
-                nextLineHeight = nextHeight <= maxContentHeight ? nextHeight : min(nextHeight, config.centeredFontSize * 2.4)
-            }
+            let nextProtectedHeight = protectedHeightAfterSceneHeading(at: index, elements: allElements)
             
-            if cursorY + actualSpacing + headingHeight + nextLineHeight > pageHeight - LayoutConfig.CenteredLayout.marginBottom {
+            if cursorY + actualSpacing + headingHeight + nextProtectedHeight > pageHeight - LayoutConfig.CenteredLayout.marginBottom {
                 beginNewPage()
                 cursorY += 0
             } else {
@@ -252,6 +245,47 @@ class CenteredPDFGenerator {
             cursorY += actualSpacing
             drawSplittableText(attributedString, x: xPos, width: width)
         }
+    }
+
+    private func protectedHeightAfterSceneHeading(at index: Int, elements: [ScriptElement]) -> CGFloat {
+        let nextIndex = index + 1
+        guard nextIndex < elements.count else { return 0 }
+
+        let nextElement = elements[nextIndex]
+        let nextSpacing: CGFloat = (nextElement.type == .dialogue || nextElement.type == .parenthetical)
+            ? 0.0
+            : config.centeredParagraphSpacing
+        let maxContentHeight = pageHeight - LayoutConfig.CenteredLayout.marginTop - LayoutConfig.CenteredLayout.marginBottom
+        let blockHeight = nextElement.type == .character
+            ? centeredDialogueBlockHeight(startIndex: nextIndex, elements: elements)
+            : elementHeight(nextElement)
+        let protectedContentHeight = blockHeight <= maxContentHeight
+            ? blockHeight
+            : min(blockHeight, config.centeredFontSize * 2.4)
+
+        return nextSpacing + protectedContentHeight
+    }
+
+    private func centeredDialogueBlockHeight(startIndex: Int, elements: [ScriptElement]) -> CGFloat {
+        var height = elementHeight(elements[startIndex])
+        var nextIndex = startIndex + 1
+
+        while nextIndex < elements.count {
+            let nextElement = elements[nextIndex]
+            if nextElement.type == .dialogue || nextElement.type == .parenthetical {
+                height += elementHeight(nextElement)
+                nextIndex += 1
+            } else {
+                break
+            }
+        }
+
+        return height
+    }
+
+    private func elementHeight(_ element: ScriptElement) -> CGFloat {
+        let attributedString = createAttributedString(for: element)
+        return calculateHeight(of: attributedString, width: getWidth(for: element.type))
     }
     
     private func drawUnsplittableText(_ attrString: NSAttributedString, x: CGFloat, width: CGFloat, sceneNumber: Int?) {
