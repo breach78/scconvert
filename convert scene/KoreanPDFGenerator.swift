@@ -10,6 +10,7 @@ class KoreanPDFGenerator {
     
     // 대사 블록 안전 마진
     let safetyMargin: CGFloat = 20.0
+    private let renderSafetySlack: CGFloat = 2.0
     
     var sceneCounter = 0
     
@@ -83,8 +84,11 @@ class KoreanPDFGenerator {
                         let gap = LayoutConfig.KoreanLayout.paragraphSpacing // 변경: LayoutConfig 사용
                         
                         if nextType == .action {
-                            let oneLineHeight = config.koreanFontSize + LayoutConfig.KoreanLayout.lineSpacing + 2.0 // 변경: LayoutConfig 사용
-                            nextElementMinHeight = gap + oneLineHeight
+                            let maxContentHeight = pageHeight - LayoutConfig.KoreanLayout.marginTop - LayoutConfig.KoreanLayout.marginBottom
+                            let minimumHeight = nextAttr.length > 0 && calculateHeight(of: nextAttr, width: nextWidth) <= maxContentHeight
+                                ? calculateHeight(of: nextAttr, width: nextWidth)
+                                : config.koreanFontSize * 2.4
+                            nextElementMinHeight = gap + minimumHeight
                         } else {
                             let h = calculateHeight(of: nextAttr, width: nextWidth)
                             nextElementMinHeight = gap + h
@@ -124,8 +128,9 @@ class KoreanPDFGenerator {
                     }
                     
                     let xPos: CGFloat = (currentType == .dialogue) ? safetyMargin : getXPosition(for: currentType)
-                    let yPos = pageHeight - cursorY - height
-                    let rect = CGRect(x: xPos, y: yPos, width: width, height: height)
+                    let drawHeight = height + renderSafetySlack
+                    let yPos = pageHeight - cursorY - drawHeight
+                    let rect = CGRect(x: xPos, y: yPos, width: width, height: drawHeight)
                     
                     attributedString.draw(in: rect)
                     

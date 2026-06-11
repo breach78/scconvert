@@ -1,5 +1,6 @@
 import AppKit
 import PDFKit
+import CoreText
 
 class CenteredPDFGenerator {
     let config: LayoutConfig
@@ -16,6 +17,7 @@ class CenteredPDFGenerator {
     
     private var context: CGContext?
     private var isFirstPage = true
+    private let renderSafetySlack: CGFloat = 2.0
     
     init(config: LayoutConfig) {
         self.config = config
@@ -232,7 +234,8 @@ class CenteredPDFGenerator {
                 let nextElem = allElements[index + 1]
                 let nextStr = createAttributedString(for: nextElem)
                 let nextHeight = calculateHeight(of: nextStr, width: getWidth(for: nextElem.type))
-                nextLineHeight = min(nextHeight, 20.0)
+                let maxContentHeight = pageHeight - LayoutConfig.CenteredLayout.marginTop - LayoutConfig.CenteredLayout.marginBottom
+                nextLineHeight = nextHeight <= maxContentHeight ? nextHeight : min(nextHeight, config.centeredFontSize * 2.4)
             }
             
             if cursorY + actualSpacing + headingHeight + nextLineHeight > pageHeight - LayoutConfig.CenteredLayout.marginBottom {
@@ -255,8 +258,9 @@ class CenteredPDFGenerator {
         guard let ctx = context else { return }
         
         let height = calculateHeight(of: attrString, width: width)
-        let yPos = pageHeight - cursorY - height
-        let rect = CGRect(x: x, y: yPos, width: width, height: height)
+        let drawHeight = height + renderSafetySlack
+        let yPos = pageHeight - cursorY - drawHeight
+        let rect = CGRect(x: x, y: yPos, width: width, height: drawHeight)
         
         NSGraphicsContext.saveGraphicsState()
         let nsContext = NSGraphicsContext(cgContext: ctx, flipped: false)
@@ -272,7 +276,7 @@ class CenteredPDFGenerator {
                 drawRightSceneNumber(num, at: yPos, height: height)
             }
         }
-        
+
         NSGraphicsContext.restoreGraphicsState()
         
         cursorY += height
@@ -281,50 +285,102 @@ class CenteredPDFGenerator {
     private func drawSplittableText(_ attrString: NSAttributedString, x: CGFloat, width: CGFloat) {
         guard let ctx = context else { return }
         
-        let textStorage = NSTextStorage(attributedString: attrString)
-        let layoutManager = NSLayoutManager()
-        textStorage.addLayoutManager(layoutManager)
+        let lineStrings = makeWordWrappedLines(from: attrString, width: width)
+        let alignment = paragraphAlignment(for: attrString)
         
-        var currentGlyphIndex = 0
+        NSGraphicsContext.saveGraphicsState()
+        let nsContext = NSGraphicsContext(cgContext: ctx, flipped: false)
+        NSGraphicsContext.current = nsContext
         
-        while currentGlyphIndex < layoutManager.numberOfGlyphs {
+        for lineString in lineStrings {
+            let line = CTLineCreateWithAttributedString(lineString as CFAttributedString)
+            var ascent: CGFloat = 0
+            var descent: CGFloat = 0
+            var leading: CGFloat = 0
+            let lineWidth = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
+            let lineHeight = ceil(ascent + descent + leading + LayoutConfig.CenteredLayout.lineSpacing)
             let availableHeight = pageHeight - LayoutConfig.CenteredLayout.marginBottom - cursorY
-            
-            if availableHeight < 10 {
+
+            if availableHeight < lineHeight + renderSafetySlack {
                 beginNewPage()
+            }
+
+            let lineX = x + lineOffset(for: alignment, lineWidth: lineWidth, width: width)
+            let yPos = pageHeight - cursorY - ascent
+            ctx.textPosition = CGPoint(x: lineX, y: yPos)
+            CTLineDraw(line, ctx)
+            cursorY += lineHeight
+        }
+
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    private func makeWordWrappedLines(from string: NSAttributedString, width: CGFloat) -> [NSAttributedString] {
+        let raw = string.string as NSString
+        var lines: [NSAttributedString] = []
+        var lineStart = 0
+        var lineEnd = 0
+        var wordStart = 0
+
+        while wordStart < raw.length {
+            while wordStart < raw.length && isWhitespace(raw.character(at: wordStart)) {
+                wordStart += 1
+            }
+            if wordStart >= raw.length { break }
+
+            var wordEnd = wordStart
+            while wordEnd < raw.length && !isWhitespace(raw.character(at: wordEnd)) {
+                wordEnd += 1
+            }
+
+            let candidateStart = lineEnd > lineStart ? lineStart : wordStart
+            let candidateRange = NSRange(location: candidateStart, length: wordEnd - candidateStart)
+            let candidate = string.attributedSubstring(from: candidateRange)
+
+            if lineEnd == lineStart || measuredLineWidth(candidate) <= width {
+                lineStart = candidateStart
+                lineEnd = wordEnd
+                wordStart = wordEnd
                 continue
             }
-            
-            let textContainer = NSTextContainer(size: CGSize(width: width, height: availableHeight))
-            textContainer.lineFragmentPadding = 0
-            
-            layoutManager.addTextContainer(textContainer)
-            
-            let glyphRange = layoutManager.glyphRange(for: textContainer)
-            let charRange = layoutManager.characterRange(forGlyphRange: glyphRange, actualGlyphRange: nil)
-            let subString = attrString.attributedSubstring(from: charRange)
-            
-            let usedRect = layoutManager.usedRect(for: textContainer)
-            let height = ceil(usedRect.height)
-            
-            let yPos = pageHeight - cursorY - height
-            let rect = CGRect(x: x, y: yPos, width: width, height: height)
-            
-            NSGraphicsContext.saveGraphicsState()
-            let nsContext = NSGraphicsContext(cgContext: ctx, flipped: false)
-            NSGraphicsContext.current = nsContext
-            
-            subString.draw(in: rect)
-            
-            NSGraphicsContext.restoreGraphicsState()
-            
-            cursorY += height
-            currentGlyphIndex = NSMaxRange(glyphRange)
-            
-            if currentGlyphIndex < layoutManager.numberOfGlyphs {
-                beginNewPage()
-            }
+
+            lines.append(string.attributedSubstring(from: NSRange(location: lineStart, length: lineEnd - lineStart)))
+            lineStart = wordStart
+            lineEnd = wordStart
         }
+
+        if lineEnd > lineStart {
+            lines.append(string.attributedSubstring(from: NSRange(location: lineStart, length: lineEnd - lineStart)))
+        }
+
+        return lines.flatMap { splitLongLineIfNeeded($0, width: width) }
+    }
+
+    private func splitLongLineIfNeeded(_ string: NSAttributedString, width: CGFloat) -> [NSAttributedString] {
+        guard measuredLineWidth(string) > width else { return [string] }
+
+        let typesetter = CTTypesetterCreateWithAttributedString(string as CFAttributedString)
+        var result: [NSAttributedString] = []
+        var start = 0
+
+        while start < string.length {
+            let count = CTTypesetterSuggestLineBreak(typesetter, start, Double(width))
+            let length = max(count, 1)
+            result.append(string.attributedSubstring(from: NSRange(location: start, length: min(length, string.length - start))))
+            start += length
+        }
+
+        return result
+    }
+
+    private func measuredLineWidth(_ string: NSAttributedString) -> CGFloat {
+        let line = CTLineCreateWithAttributedString(string as CFAttributedString)
+        return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+    }
+
+    private func isWhitespace(_ value: unichar) -> Bool {
+        guard let scalar = UnicodeScalar(Int(value)) else { return false }
+        return CharacterSet.whitespacesAndNewlines.contains(scalar)
     }
     
     // MARK: - Helpers
@@ -473,5 +529,24 @@ class CenteredPDFGenerator {
             context: nil
         )
         return ceil(rect.height)
+    }
+
+    private func paragraphAlignment(for string: NSAttributedString) -> NSTextAlignment {
+        guard string.length > 0,
+              let style = string.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle else {
+            return .left
+        }
+        return style.alignment
+    }
+
+    private func lineOffset(for alignment: NSTextAlignment, lineWidth: CGFloat, width: CGFloat) -> CGFloat {
+        switch alignment {
+        case .center:
+            return max(0, (width - lineWidth) / 2.0)
+        case .right:
+            return max(0, width - lineWidth)
+        default:
+            return 0
+        }
     }
 }
