@@ -101,7 +101,12 @@ enum ScenarioDiff {
             }
 
             if addedIndex < added.count {
-                result.append(added[addedIndex].withChangeType(.added))
+                result.append(
+                    added[addedIndex].withChangeType(
+                        .added,
+                        textRuns: addedWordRuns(for: added[addedIndex].text)
+                    )
+                )
                 addedIndex += 1
             }
         }
@@ -113,19 +118,29 @@ enum ScenarioDiff {
         old oldElement: ScriptElement,
         new newElement: ScriptElement
     ) -> (old: ScriptElement, new: ScriptElement) {
-        let runs = inlineRuns(old: oldElement.text, new: newElement.text)
-        let oldTextRuns = mergeRuns(runs.old)
+        let diff = inlineRuns(old: oldElement.text, new: newElement.text)
+        let oldTextRuns = mergeRuns(diff.old)
+        let newTextRuns = mergeRuns(
+            highlightedNewRuns(diff.new, deletionOffsets: diff.deletionOffsets)
+        )
 
         return (
             oldElement.withChangeType(.deleted, textRuns: oldTextRuns),
-            newElement.withChangeType(.added)
+            newElement.withChangeType(.added, textRuns: newTextRuns)
         )
+    }
+
+    private static func addedWordRuns(for text: String) -> [ScriptTextRun] {
+        let runs = text.map { character in
+            ScriptTextRun(text: String(character), changeType: .added)
+        }
+        return mergeRuns(highlightedNewRuns(runs, deletionOffsets: []))
     }
 
     private static func inlineRuns(
         old oldText: String,
         new newText: String
-    ) -> (old: [ScriptTextRun], new: [ScriptTextRun]) {
+    ) -> (old: [ScriptTextRun], new: [ScriptTextRun], deletionOffsets: [Int]) {
         let oldCharacters = Array(oldText)
         let newCharacters = Array(newText)
         let oldCount = oldCharacters.count
@@ -152,6 +167,7 @@ enum ScenarioDiff {
 
         var oldRuns: [ScriptTextRun] = []
         var newRuns: [ScriptTextRun] = []
+        var deletionOffsets: [Int] = []
         var oldIndex = 0
         var newIndex = 0
 
@@ -170,6 +186,7 @@ enum ScenarioDiff {
             if oldIndex < oldCount,
                (newIndex == newCount || table[oldIndex + 1][newIndex] >= table[oldIndex][newIndex + 1]) {
                 oldRuns.append(ScriptTextRun(text: String(oldCharacters[oldIndex]), changeType: .deleted))
+                deletionOffsets.append(newIndex)
                 oldIndex += 1
                 continue
             }
@@ -180,7 +197,99 @@ enum ScenarioDiff {
             }
         }
 
-        return (oldRuns, newRuns)
+        return (oldRuns, newRuns, deletionOffsets)
+    }
+
+    private static func highlightedNewRuns(
+        _ runs: [ScriptTextRun],
+        deletionOffsets: [Int]
+    ) -> [ScriptTextRun] {
+        let characters = runs.flatMap { run in
+            run.text.map { character in
+                (character: character, changeType: run.changeType)
+            }
+        }
+        guard !characters.isEmpty else { return [] }
+
+        let newCharacters = characters.map { $0.character }
+        var highlighted = Array(repeating: false, count: characters.count)
+
+        for index in characters.indices where characters[index].changeType == .added {
+            let range = wordRange(containing: index, in: newCharacters)
+            for highlightedIndex in range {
+                highlighted[highlightedIndex] = true
+            }
+        }
+
+        for offset in deletionOffsets {
+            let range = contextWordRange(containingOffset: offset, in: newCharacters)
+            for highlightedIndex in range {
+                highlighted[highlightedIndex] = true
+            }
+        }
+
+        return characters.indices.map { index in
+            ScriptTextRun(
+                text: String(characters[index].character),
+                changeType: highlighted[index] ? .added : .unchanged
+            )
+        }
+    }
+
+    private static func wordRange(containing index: Int, in characters: [Character]) -> Range<Int> {
+        guard characters.indices.contains(index), !characters[index].isWhitespace else {
+            return index..<index
+        }
+
+        var start = index
+        while start > 0 && !characters[start - 1].isWhitespace {
+            start -= 1
+        }
+
+        var end = index + 1
+        while end < characters.count && !characters[end].isWhitespace {
+            end += 1
+        }
+
+        return start..<end
+    }
+
+    private static func contextWordRange(
+        containingOffset offset: Int,
+        in characters: [Character]
+    ) -> Range<Int> {
+        guard !characters.isEmpty else { return 0..<0 }
+
+        let clampedOffset = min(max(offset, 0), characters.count)
+        let previousWordRange = wordRangeBefore(offset: clampedOffset, in: characters)
+        let nextWordRange = wordRangeAfter(offset: clampedOffset, in: characters)
+
+        let start = previousWordRange?.lowerBound ?? nextWordRange?.lowerBound ?? 0
+        let end = nextWordRange?.upperBound ?? previousWordRange?.upperBound ?? 0
+
+        return start..<end
+    }
+
+    private static func wordRangeBefore(offset: Int, in characters: [Character]) -> Range<Int>? {
+        guard offset > 0 else { return nil }
+
+        var index = offset - 1
+        while index >= 0 && characters[index].isWhitespace {
+            if index == 0 { return nil }
+            index -= 1
+        }
+
+        return wordRange(containing: index, in: characters)
+    }
+
+    private static func wordRangeAfter(offset: Int, in characters: [Character]) -> Range<Int>? {
+        var index = offset
+        while index < characters.count && characters[index].isWhitespace {
+            index += 1
+        }
+
+        guard index < characters.count else { return nil }
+        return wordRange(containing: index, in: characters)
     }
 
     private static func mergeRuns(_ runs: [ScriptTextRun]) -> [ScriptTextRun] {

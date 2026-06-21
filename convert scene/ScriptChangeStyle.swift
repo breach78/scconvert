@@ -11,7 +11,7 @@ enum ScriptChangeStyle {
 
         var styledAttributes = attributes
         let foregroundColor = attributes[.foregroundColor] as? NSColor ?? NSColor.black
-        styledAttributes[.foregroundColor] = foregroundColor.withAlphaComponent(0.45)
+        styledAttributes[.foregroundColor] = foregroundColor.withAlphaComponent(0.35)
         return styledAttributes
     }
 
@@ -32,6 +32,8 @@ enum ScriptChangeStyle {
                 alpha: 0.55
             )
         case .deleted:
+            let foregroundColor = styledAttributes[.foregroundColor] as? NSColor ?? NSColor.black
+            styledAttributes[.foregroundColor] = foregroundColor.withAlphaComponent(0.35)
             styledAttributes[.backgroundColor] = NSColor(
                 calibratedRed: 1.0,
                 green: 0.55,
