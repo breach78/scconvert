@@ -56,8 +56,12 @@ class KoreanPDFGenerator {
                 
                 var currentSceneNumber: Int? = nil
                 if element.type == .sceneHeading {
-                    sceneCounter += 1
-                    currentSceneNumber = sceneCounter
+                    if isDeletedSceneHeadingRevision(at: index, elements: scriptElements) {
+                        currentSceneNumber = sceneCounter + 1
+                    } else if element.changeType != .deleted {
+                        sceneCounter += 1
+                        currentSceneNumber = sceneCounter
+                    }
                 }
                 
                 let (attributedString, width, itemsConsumed, currentType) = processElement(at: index, elements: scriptElements, sceneNumber: currentSceneNumber)
@@ -247,9 +251,19 @@ class KoreanPDFGenerator {
                 pageNumber += 1
                 drawPageNumber(pageNumber, in: context)
             }
-            let yPos = pageHeight - currentY - ascent
-            context.textPosition = CGPoint(x: xPos, y: yPos)
-            CTLineDraw(line, context)
+            let lineRange = CTLineGetStringRange(line)
+            let location = max(lineRange.location, 0)
+            let length = min(lineRange.length, attrString.length - location)
+            guard location < attrString.length, length > 0 else {
+                currentY += lineHeight
+                continue
+            }
+
+            let range = NSRange(location: location, length: length)
+            let lineString = attrString.attributedSubstring(from: range)
+            let drawHeight = lineHeight + renderSafetySlack
+            let yPos = pageHeight - currentY - drawHeight
+            lineString.draw(in: CGRect(x: xPos, y: yPos, width: width, height: drawHeight))
             currentY += lineHeight
         }
         cursorY = currentY
@@ -264,6 +278,17 @@ class KoreanPDFGenerator {
     private func isFirstLineOfPage(_ cursorY: CGFloat) -> Bool {
         return abs(cursorY - LayoutConfig.KoreanLayout.marginTop) < 0.5 // 변경: LayoutConfig 사용
     }
+
+    private func isDeletedSceneHeadingRevision(at index: Int, elements: [ScriptElement]) -> Bool {
+        guard index + 1 < elements.count else { return false }
+        let element = elements[index]
+        let nextElement = elements[index + 1]
+
+        return element.type == .sceneHeading
+            && element.changeType == .deleted
+            && nextElement.type == .sceneHeading
+            && nextElement.changeType == .added
+    }
     
     private func processElement(at index: Int, elements: [ScriptElement], sceneNumber: Int?) -> (NSAttributedString, CGFloat, Int, ElementType) {
         let element = elements[index]
@@ -271,7 +296,8 @@ class KoreanPDFGenerator {
         
         if element.type == .sceneHeading {
             let text = element.text.uppercased()
-            let sceneText = sceneNumber != nil ? "\(sceneNumber!). \(text)" : text
+            let scenePrefix = sceneNumber != nil ? "\(sceneNumber!). " : ""
+            let sceneText = scenePrefix + text
             
             // ★ 수정: 볼드 선택 로직 추가
             var font = NSFont(name: fontName, size: config.koreanFontSize) ?? NSFont.monospacedSystemFont(ofSize: config.koreanFontSize, weight: .regular)
@@ -280,7 +306,23 @@ class KoreanPDFGenerator {
             }
             
             let style = createParagraphStyle(alignment: .left)
-            let attrStr = NSAttributedString(string: sceneText, attributes: [.font: font, .paragraphStyle: style, .foregroundColor: NSColor.black])
+            let baseAttributes: [NSAttributedString.Key: Any] = [.font: font, .paragraphStyle: style, .foregroundColor: NSColor.black]
+
+            if !element.textRuns.isEmpty {
+                let runBaseAttributes = ScriptChangeStyle.baseAttributes(baseAttributes, for: element.textRuns)
+                let attrStr = NSMutableAttributedString(string: scenePrefix, attributes: runBaseAttributes)
+                attrStr.append(
+                    ScriptChangeStyle.attributedString(
+                        runs: element.textRuns,
+                        baseAttributes: baseAttributes,
+                        transform: { $0.uppercased() }
+                    )
+                )
+                return (attrStr, getWidth(for: .sceneHeading), 1, .sceneHeading)
+            }
+
+            let attributes = ScriptChangeStyle.attributes(baseAttributes, changeType: element.changeType)
+            let attrStr = NSAttributedString(string: sceneText, attributes: attributes)
             return (attrStr, getWidth(for: .sceneHeading), 1, .sceneHeading)
         }
         
@@ -345,10 +387,17 @@ class KoreanPDFGenerator {
         style.tabStops = [nameTab, dialogueTab]
         style.headIndent = relativeDialogueStart
         
-        var nameAttrs: [NSAttributedString.Key: Any] = [.font: characterFont, .paragraphStyle: style, .foregroundColor: NSColor.black]
-        if expansionFactor < 0 { nameAttrs[.expansion] = expansionFactor }
+        var baseNameAttrs: [NSAttributedString.Key: Any] = [.font: characterFont, .paragraphStyle: style, .foregroundColor: NSColor.black]
+        if expansionFactor < 0 { baseNameAttrs[.expansion] = expansionFactor }
         
-        finalText.append(NSAttributedString(string: "\t" + characterElement.text, attributes: nameAttrs))
+        if !characterElement.textRuns.isEmpty {
+            finalText.append(NSAttributedString(string: "\t", attributes: baseNameAttrs))
+            finalText.append(ScriptChangeStyle.attributedString(runs: characterElement.textRuns, baseAttributes: baseNameAttrs))
+        } else {
+            let nameAttrs = ScriptChangeStyle.attributes(baseNameAttrs, changeType: characterElement.changeType)
+            finalText.append(NSAttributedString(string: "\t" + characterElement.text, attributes: nameAttrs))
+        }
+
         let contentAttrs: [NSAttributedString.Key: Any] = [.font: baseFont, .paragraphStyle: style, .foregroundColor: NSColor.black]
         finalText.append(NSAttributedString(string: "\t", attributes: contentAttrs))
         
@@ -356,7 +405,13 @@ class KoreanPDFGenerator {
         while currentIndex < elements.count {
             let nextElement = elements[currentIndex]
             if nextElement.type == .dialogue || nextElement.type == .parenthetical {
-                finalText.append(NSAttributedString(string: nextElement.text + " ", attributes: contentAttrs))
+                if !nextElement.textRuns.isEmpty {
+                    finalText.append(ScriptChangeStyle.attributedString(runs: nextElement.textRuns, baseAttributes: contentAttrs))
+                    finalText.append(NSAttributedString(string: " ", attributes: contentAttrs))
+                } else {
+                    let changedContentAttrs = ScriptChangeStyle.attributes(contentAttrs, changeType: nextElement.changeType)
+                    finalText.append(NSAttributedString(string: nextElement.text + " ", attributes: changedContentAttrs))
+                }
                 consumedCount += 1
                 currentIndex += 1
             } else { break }
@@ -399,7 +454,14 @@ class KoreanPDFGenerator {
             paragraphStyle.alignment = .left
         default: break
         }
-        return NSAttributedString(string: text, attributes: [.font: font, .paragraphStyle: paragraphStyle, .foregroundColor: NSColor.black])
+        let baseAttributes: [NSAttributedString.Key: Any] = [.font: font, .paragraphStyle: paragraphStyle, .foregroundColor: NSColor.black]
+
+        if !element.textRuns.isEmpty {
+            return ScriptChangeStyle.attributedString(runs: element.textRuns, baseAttributes: baseAttributes)
+        }
+
+        let attributes = ScriptChangeStyle.attributes(baseAttributes, changeType: element.changeType)
+        return NSAttributedString(string: text, attributes: attributes)
     }
     
     // 변경: LayoutConfig의 static 변수 사용

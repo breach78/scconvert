@@ -186,8 +186,12 @@ class CenteredPDFGenerator {
     private func processElement(_ element: ScriptElement, index: Int, allElements: [ScriptElement]) {
         var currentSceneNumber: Int? = nil
         if element.type == .sceneHeading {
-            sceneCounter += 1
-            currentSceneNumber = sceneCounter
+            if isDeletedSceneHeadingRevision(at: index, elements: allElements) {
+                currentSceneNumber = sceneCounter + 1
+            } else if element.changeType != .deleted {
+                sceneCounter += 1
+                currentSceneNumber = sceneCounter
+            }
         }
         
         let attributedString = createAttributedString(for: element)
@@ -245,6 +249,17 @@ class CenteredPDFGenerator {
             cursorY += actualSpacing
             drawSplittableText(attributedString, x: xPos, width: width)
         }
+    }
+
+    private func isDeletedSceneHeadingRevision(at index: Int, elements: [ScriptElement]) -> Bool {
+        guard index + 1 < elements.count else { return false }
+        let element = elements[index]
+        let nextElement = elements[index + 1]
+
+        return element.type == .sceneHeading
+            && element.changeType == .deleted
+            && nextElement.type == .sceneHeading
+            && nextElement.changeType == .added
     }
 
     private func protectedHeightAfterSceneHeading(at index: Int, elements: [ScriptElement]) -> CGFloat {
@@ -320,8 +335,6 @@ class CenteredPDFGenerator {
         guard let ctx = context else { return }
         
         let lineStrings = makeWordWrappedLines(from: attrString, width: width)
-        let alignment = paragraphAlignment(for: attrString)
-        
         NSGraphicsContext.saveGraphicsState()
         let nsContext = NSGraphicsContext(cgContext: ctx, flipped: false)
         NSGraphicsContext.current = nsContext
@@ -331,7 +344,7 @@ class CenteredPDFGenerator {
             var ascent: CGFloat = 0
             var descent: CGFloat = 0
             var leading: CGFloat = 0
-            let lineWidth = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, &leading))
+            CTLineGetTypographicBounds(line, &ascent, &descent, &leading)
             let lineHeight = ceil(ascent + descent + leading + LayoutConfig.CenteredLayout.lineSpacing)
             let availableHeight = pageHeight - LayoutConfig.CenteredLayout.marginBottom - cursorY
 
@@ -339,10 +352,10 @@ class CenteredPDFGenerator {
                 beginNewPage()
             }
 
-            let lineX = x + lineOffset(for: alignment, lineWidth: lineWidth, width: width)
-            let yPos = pageHeight - cursorY - ascent
-            ctx.textPosition = CGPoint(x: lineX, y: yPos)
-            CTLineDraw(line, ctx)
+            let drawHeight = lineHeight + renderSafetySlack
+            let yPos = pageHeight - cursorY - drawHeight
+            let rect = CGRect(x: x, y: yPos, width: width, height: drawHeight)
+            lineString.draw(in: rect)
             cursorY += lineHeight
         }
 
@@ -428,12 +441,14 @@ class CenteredPDFGenerator {
         
         var text = element.text
         var font: NSFont
+        var textTransform: (String) -> String = { $0 }
         
         let shouldUseBold: Bool
         switch element.type {
         case .sceneHeading:
             shouldUseBold = config.centeredIsSceneHeadingBold
-            text = text.uppercased()
+            textTransform = { $0.uppercased() }
+            text = textTransform(text)
         case .character:
             shouldUseBold = config.centeredIsCharacterBold
         case .centered:
@@ -441,7 +456,8 @@ class CenteredPDFGenerator {
             paragraphStyle.alignment = .center
         case .transition:
             shouldUseBold = config.centeredIsTransitionBold
-            text = text.uppercased()
+            textTransform = { $0.uppercased() }
+            text = textTransform(text)
             paragraphStyle.alignment = .right
         default:
             shouldUseBold = false
@@ -457,11 +473,23 @@ class CenteredPDFGenerator {
                 : NSFont.monospacedSystemFont(ofSize: config.centeredFontSize, weight: .regular)
         }
         
-        return NSAttributedString(string: text, attributes: [
+        let baseAttributes: [NSAttributedString.Key: Any] = [
             .font: font,
             .paragraphStyle: paragraphStyle,
             .foregroundColor: NSColor.black
-        ])
+        ]
+
+        if !element.textRuns.isEmpty {
+            return ScriptChangeStyle.attributedString(
+                runs: element.textRuns,
+                baseAttributes: baseAttributes,
+                transform: textTransform
+            )
+        }
+
+        let attributes = ScriptChangeStyle.attributes(baseAttributes, changeType: element.changeType)
+
+        return NSAttributedString(string: text, attributes: attributes)
     }
     
     private func drawPageNumber(_ number: Int) {

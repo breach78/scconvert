@@ -1,6 +1,6 @@
 import Foundation
 
-enum ElementType {
+enum ElementType: Equatable {
     // 본문용 (공통)
     case sceneHeading
     case action
@@ -27,7 +27,32 @@ enum ElementType {
     case coverContact       // ######
 }
 
+enum ScriptChangeType: Equatable {
+    case unchanged
+    case added
+    case deleted
+}
+
+struct ScriptTextRun: Equatable {
+    var text: String
+    var changeType: ScriptChangeType
+}
+
 struct ScriptElement {
     var type: ElementType
     var text: String
+    var changeType: ScriptChangeType
+    var textRuns: [ScriptTextRun]
+
+    init(
+        type: ElementType,
+        text: String,
+        changeType: ScriptChangeType = .unchanged,
+        textRuns: [ScriptTextRun] = []
+    ) {
+        self.type = type
+        self.text = text
+        self.changeType = changeType
+        self.textRuns = textRuns
+    }
 }

@@ -4,8 +4,7 @@ import UniformTypeIdentifiers
 import Combine
 
 struct ContentView: View {
-    @StateObject private var config = LayoutConfig()
-    @State private var markdownText: String = """
+    private static let defaultMarkdownText = """
 # 제목
 ## 몇고
 ### 작업일
@@ -54,6 +53,11 @@ CUT TO:
 
 <끝>
 """
+
+    @StateObject private var config = LayoutConfig()
+    @State private var oldMarkdownText: String = ""
+    @State private var latestMarkdownText: String = ContentView.defaultMarkdownText
+    @State private var comparisonMode = false
     @State private var pdfData: Data?
     @State private var shouldRegenerate = false
     
@@ -68,7 +72,13 @@ CUT TO:
         .onReceive(config.objectWillChange) { _ in
             shouldRegenerate = true
         }
-        .onChange(of: markdownText) { _, _ in
+        .onChange(of: oldMarkdownText) { _, _ in
+            shouldRegenerate = true
+        }
+        .onChange(of: latestMarkdownText) { _, _ in
+            shouldRegenerate = true
+        }
+        .onChange(of: comparisonMode) { _, _ in
             shouldRegenerate = true
         }
         .onReceive(Timer.publish(every: 0.3, on: .main, in: .common).autoconnect()) { _ in
@@ -88,18 +98,47 @@ CUT TO:
     }
     
     private var editorTab: some View {
-        VStack {
-            Text("마크다운 편집기")
-                .font(.headline)
-                .padding(.top)
-            
-            TextEditor(text: $markdownText)
-                .font(.system(.body, design: .monospaced))
-                .padding()
+        VStack(spacing: 0) {
+            HStack {
+                Text(comparisonMode ? "버전 비교" : "마크다운 편집기")
+                    .font(.headline)
+
+                Spacer()
+
+                Picker("입력 모드", selection: $comparisonMode) {
+                    Text("단일").tag(false)
+                    Text("비교").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 160)
+            }
+            .padding([.top, .horizontal])
+
+            if comparisonMode {
+                HSplitView {
+                    editorPane(title: "구버전", text: $oldMarkdownText)
+                    editorPane(title: "신버전", text: $latestMarkdownText)
+                }
+            } else {
+                editorPane(title: "원고", text: $latestMarkdownText)
+            }
         }
         .tabItem {
             Label("Editor", systemImage: "doc.text")
         }
+    }
+
+    private func editorPane(title: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+
+            TextEditor(text: text)
+                .font(.system(.body, design: .monospaced))
+                .accessibilityLabel(title)
+        }
+        .padding()
     }
     
     private var settingsTab: some View {
@@ -147,9 +186,16 @@ CUT TO:
     }
     
     private func regeneratePDF() {
+        let oldText = oldMarkdownText
+        let newText = latestMarkdownText
+        let shouldCompare = comparisonMode
+
         DispatchQueue.global(qos: .userInitiated).async {
             let parser = MarkdownParser(formatType: config.formatType)
-            let elements = parser.parse(markdownText)
+            let newElements = parser.parse(newText)
+            let elements = shouldCompare
+                ? ScenarioDiff.renderElements(old: parser.parse(oldText), new: newElements)
+                : newElements
             
             let generator = PDFGenerator(config: config)
             let data = generator.generatePDF(from: elements)
@@ -180,7 +226,7 @@ CUT TO:
     }
 
     private func defaultExportFilename() -> String {
-        let elements = MarkdownParser(formatType: config.formatType).parse(markdownText)
+        let elements = MarkdownParser(formatType: config.formatType).parse(latestMarkdownText)
         let title = elements.first(where: {
             switch $0.type {
             case .title, .coverTitle: return true
