@@ -9,6 +9,29 @@ enum ScenarioDiff {
         return newCoverElements + diffBody(old: oldBodyElements, new: newBodyElements)
     }
 
+    static func renderChangedScenesOnly(old oldElements: [ScriptElement], new newElements: [ScriptElement]) -> [ScriptElement] {
+        let oldScenes = sceneGroups(from: oldElements.filter { !isCoverElement($0.type) })
+        let newScenes = sceneGroups(from: newElements.filter { !isCoverElement($0.type) })
+        return changedSceneGroups(old: oldScenes, new: newScenes).flatMap { $0.highlightedElements }
+    }
+
+    private struct SceneGroup {
+        var number: Int
+        var elements: [ScriptElement]
+
+        var signature: String {
+            elements
+                .map { "\($0.type)|\(normalizedText($0.text))" }
+                .joined(separator: "\n")
+        }
+
+        var highlightedElements: [ScriptElement] {
+            elements.map { element in
+                element.withChangeType(.sceneChanged, sceneNumberOverride: element.type == .sceneHeading ? number : nil)
+            }
+        }
+    }
+
     private static func diffBody(old: [ScriptElement], new: [ScriptElement]) -> [ScriptElement] {
         let oldCount = old.count
         let newCount = new.count
@@ -75,6 +98,114 @@ enum ScenarioDiff {
         return result
     }
 
+    private static func sceneGroups(from elements: [ScriptElement]) -> [SceneGroup] {
+        var groups: [SceneGroup] = []
+        var currentElements: [ScriptElement] = []
+        var currentNumber = 0
+
+        for element in elements {
+            if element.type == .sceneHeading {
+                if !currentElements.isEmpty {
+                    groups.append(SceneGroup(number: currentNumber, elements: currentElements))
+                }
+                currentNumber += 1
+                currentElements = [element]
+            } else if !currentElements.isEmpty {
+                currentElements.append(element)
+            }
+        }
+
+        if !currentElements.isEmpty {
+            groups.append(SceneGroup(number: currentNumber, elements: currentElements))
+        }
+
+        return groups
+    }
+
+    private static func changedSceneGroups(old: [SceneGroup], new: [SceneGroup]) -> [SceneGroup] {
+        let oldCount = old.count
+        let newCount = new.count
+        var table = Array(
+            repeating: Array(repeating: 0, count: newCount + 1),
+            count: oldCount + 1
+        )
+
+        if oldCount > 0 && newCount > 0 {
+            for oldIndex in stride(from: oldCount - 1, through: 0, by: -1) {
+                for newIndex in stride(from: newCount - 1, through: 0, by: -1) {
+                    if old[oldIndex].signature == new[newIndex].signature {
+                        table[oldIndex][newIndex] = table[oldIndex + 1][newIndex + 1] + 1
+                    } else {
+                        table[oldIndex][newIndex] = max(
+                            table[oldIndex + 1][newIndex],
+                            table[oldIndex][newIndex + 1]
+                        )
+                    }
+                }
+            }
+        }
+
+        var result: [SceneGroup] = []
+        var oldIndex = 0
+        var newIndex = 0
+
+        while oldIndex < oldCount || newIndex < newCount {
+            if oldIndex < oldCount,
+               newIndex < newCount,
+               old[oldIndex].signature == new[newIndex].signature {
+                oldIndex += 1
+                newIndex += 1
+                continue
+            }
+
+            var deletedScenes: [SceneGroup] = []
+            var addedScenes: [SceneGroup] = []
+
+            while oldIndex < oldCount || newIndex < newCount {
+                if oldIndex < oldCount,
+                   newIndex < newCount,
+                   old[oldIndex].signature == new[newIndex].signature {
+                    break
+                }
+
+                if oldIndex < oldCount,
+                   (newIndex == newCount || table[oldIndex + 1][newIndex] >= table[oldIndex][newIndex + 1]) {
+                    deletedScenes.append(old[oldIndex])
+                    oldIndex += 1
+                    continue
+                }
+
+                if newIndex < newCount {
+                    addedScenes.append(new[newIndex])
+                    newIndex += 1
+                }
+            }
+
+            result.append(contentsOf: changedScenes(deleted: deletedScenes, added: addedScenes))
+        }
+
+        return result
+    }
+
+    private static func changedScenes(deleted: [SceneGroup], added: [SceneGroup]) -> [SceneGroup] {
+        var result: [SceneGroup] = []
+        let pairCount = min(deleted.count, added.count)
+
+        if pairCount > 0 {
+            result.append(contentsOf: added.prefix(pairCount))
+        }
+
+        if deleted.count > pairCount {
+            result.append(contentsOf: deleted.dropFirst(pairCount))
+        }
+
+        if added.count > pairCount {
+            result.append(contentsOf: added.dropFirst(pairCount))
+        }
+
+        return result.sorted { $0.number < $1.number }
+    }
+
     private static func interleavedChanges(deleted: [ScriptElement], added: [ScriptElement]) -> [ScriptElement] {
         var result: [ScriptElement] = []
         var deletedIndex = 0
@@ -84,12 +215,11 @@ enum ScenarioDiff {
             if deletedIndex < deleted.count,
                addedIndex < added.count,
                deleted[deletedIndex].type == added[addedIndex].type {
-                let pairedElements = inlineChangedPair(
+                let pairedElements = inlineChangedElements(
                     old: deleted[deletedIndex],
                     new: added[addedIndex]
                 )
-                result.append(pairedElements.old)
-                result.append(pairedElements.new)
+                result.append(contentsOf: pairedElements)
                 deletedIndex += 1
                 addedIndex += 1
                 continue
@@ -114,20 +244,26 @@ enum ScenarioDiff {
         return result
     }
 
-    private static func inlineChangedPair(
+    private static func inlineChangedElements(
         old oldElement: ScriptElement,
         new newElement: ScriptElement
-    ) -> (old: ScriptElement, new: ScriptElement) {
+    ) -> [ScriptElement] {
         let diff = inlineRuns(old: oldElement.text, new: newElement.text)
         let oldTextRuns = mergeRuns(diff.old)
         let newTextRuns = mergeRuns(
             highlightedNewRuns(diff.new, deletionOffsets: diff.deletionOffsets)
         )
+        let hasDeletedText = oldTextRuns.contains { $0.changeType == .deleted }
+        let hasAddedText = newTextRuns.contains { $0.changeType == .added }
 
-        return (
+        if !hasDeletedText && hasAddedText {
+            return [newElement.withChangeType(.added, textRuns: newTextRuns)]
+        }
+
+        return [
             oldElement.withChangeType(.deleted, textRuns: oldTextRuns),
             newElement.withChangeType(.added, textRuns: newTextRuns)
-        )
+        ]
     }
 
     private static func addedWordRuns(for text: String) -> [ScriptTextRun] {
@@ -328,8 +464,15 @@ enum ScenarioDiff {
 private extension ScriptElement {
     func withChangeType(
         _ changeType: ScriptChangeType,
-        textRuns: [ScriptTextRun] = []
+        textRuns: [ScriptTextRun] = [],
+        sceneNumberOverride: Int? = nil
     ) -> ScriptElement {
-        ScriptElement(type: type, text: text, changeType: changeType, textRuns: textRuns)
+        ScriptElement(
+            type: type,
+            text: text,
+            changeType: changeType,
+            textRuns: textRuns,
+            sceneNumberOverride: sceneNumberOverride ?? self.sceneNumberOverride
+        )
     }
 }

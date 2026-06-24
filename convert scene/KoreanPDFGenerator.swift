@@ -56,7 +56,10 @@ class KoreanPDFGenerator {
                 
                 var currentSceneNumber: Int? = nil
                 if element.type == .sceneHeading {
-                    if isDeletedSceneHeadingRevision(at: index, elements: scriptElements) {
+                    if let sceneNumberOverride = element.sceneNumberOverride {
+                        currentSceneNumber = sceneNumberOverride
+                        sceneCounter = max(sceneCounter, sceneNumberOverride)
+                    } else if isDeletedSceneHeadingRevision(at: index, elements: scriptElements) {
                         currentSceneNumber = sceneCounter + 1
                     } else if element.changeType != .deleted {
                         sceneCounter += 1

@@ -58,6 +58,7 @@ CUT TO:
     @State private var oldMarkdownText: String = ""
     @State private var latestMarkdownText: String = ContentView.defaultMarkdownText
     @State private var comparisonMode = false
+    @State private var showChangedScenesOnly = false
     @State private var pdfData: Data?
     @State private var shouldRegenerate = false
     
@@ -79,6 +80,9 @@ CUT TO:
             shouldRegenerate = true
         }
         .onChange(of: comparisonMode) { _, _ in
+            shouldRegenerate = true
+        }
+        .onChange(of: showChangedScenesOnly) { _, _ in
             shouldRegenerate = true
         }
         .onReceive(Timer.publish(every: 0.3, on: .main, in: .common).autoconnect()) { _ in
@@ -111,6 +115,11 @@ CUT TO:
                 }
                 .pickerStyle(.segmented)
                 .frame(width: 160)
+
+                if comparisonMode {
+                    Toggle("수정 씬만", isOn: $showChangedScenesOnly)
+                        .toggleStyle(.checkbox)
+                }
             }
             .padding([.top, .horizontal])
 
@@ -189,13 +198,20 @@ CUT TO:
         let oldText = oldMarkdownText
         let newText = latestMarkdownText
         let shouldCompare = comparisonMode
+        let shouldShowChangedScenesOnly = comparisonMode && showChangedScenesOnly
 
         DispatchQueue.global(qos: .userInitiated).async {
             let parser = MarkdownParser(formatType: config.formatType)
             let newElements = parser.parse(newText)
-            let elements = shouldCompare
-                ? ScenarioDiff.renderElements(old: parser.parse(oldText), new: newElements)
-                : newElements
+            let elements: [ScriptElement]
+            if shouldCompare {
+                let oldElements = parser.parse(oldText)
+                elements = shouldShowChangedScenesOnly
+                    ? ScenarioDiff.renderChangedScenesOnly(old: oldElements, new: newElements)
+                    : ScenarioDiff.renderElements(old: oldElements, new: newElements)
+            } else {
+                elements = newElements
+            }
             
             let generator = PDFGenerator(config: config)
             let data = generator.generatePDF(from: elements)

@@ -186,7 +186,10 @@ class CenteredPDFGenerator {
     private func processElement(_ element: ScriptElement, index: Int, allElements: [ScriptElement]) {
         var currentSceneNumber: Int? = nil
         if element.type == .sceneHeading {
-            if isDeletedSceneHeadingRevision(at: index, elements: allElements) {
+            if let sceneNumberOverride = element.sceneNumberOverride {
+                currentSceneNumber = sceneNumberOverride
+                sceneCounter = max(sceneCounter, sceneNumberOverride)
+            } else if isDeletedSceneHeadingRevision(at: index, elements: allElements) {
                 currentSceneNumber = sceneCounter + 1
             } else if element.changeType != .deleted {
                 sceneCounter += 1

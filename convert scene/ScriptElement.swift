@@ -31,6 +31,7 @@ enum ScriptChangeType: Equatable {
     case unchanged
     case added
     case deleted
+    case sceneChanged
 }
 
 struct ScriptTextRun: Equatable {
@@ -43,16 +44,19 @@ struct ScriptElement {
     var text: String
     var changeType: ScriptChangeType
     var textRuns: [ScriptTextRun]
+    var sceneNumberOverride: Int?
 
     init(
         type: ElementType,
         text: String,
         changeType: ScriptChangeType = .unchanged,
-        textRuns: [ScriptTextRun] = []
+        textRuns: [ScriptTextRun] = [],
+        sceneNumberOverride: Int? = nil
     ) {
         self.type = type
         self.text = text
         self.changeType = changeType
         self.textRuns = textRuns
+        self.sceneNumberOverride = sceneNumberOverride
     }
 }
