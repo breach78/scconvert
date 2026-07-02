@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { verifyPackagedExport } = require("./verify-packaged-export");
@@ -26,6 +27,7 @@ async function createWindowsFidelityKit(options = {}) {
   await fs.copyFile(referencePdf, paths.referencePdf);
   await fs.copyFile(windowsZip, paths.windowsZip);
   await fs.copyFile(path.join(cwd, "scripts", "verify-pdf-fidelity.js"), paths.verifyPdfScript);
+  await fs.writeFile(paths.manifest, await kitManifest({ paths, version }), "utf8");
   await fs.writeFile(paths.verifyKitScript, verifyKitScriptContent(), "utf8");
   await fs.writeFile(paths.readme, kitReadme({ version }), "utf8");
 
@@ -35,12 +37,42 @@ async function createWindowsFidelityKit(options = {}) {
 function kitPaths({ outputDir, version }) {
   return {
     outputDir,
+    manifest: path.join(outputDir, "manifest.json"),
     readme: path.join(outputDir, "README.txt"),
     referencePdf: path.join(outputDir, "reference.pdf"),
     sample: path.join(outputDir, "sample.md"),
     verifyKitScript: path.join(outputDir, "verify-kit.ps1"),
     verifyPdfScript: path.join(outputDir, "verify-pdf-fidelity.js"),
     windowsZip: path.join(outputDir, windowsZipName(version)),
+  };
+}
+
+async function kitManifest({ paths, version }) {
+  const files = [
+    ["sample.md", paths.sample],
+    ["reference.pdf", paths.referencePdf],
+    [path.basename(paths.windowsZip), paths.windowsZip],
+    ["verify-pdf-fidelity.js", paths.verifyPdfScript],
+  ];
+
+  return `${JSON.stringify(
+    {
+      productName: PRODUCT_NAME,
+      version,
+      format: "centered",
+      files: await Promise.all(files.map(([relativePath, filePath]) => fileManifest(relativePath, filePath))),
+    },
+    null,
+    2
+  )}\n`;
+}
+
+async function fileManifest(relativePath, filePath) {
+  const [stats, content] = await Promise.all([fs.stat(filePath), fs.readFile(filePath)]);
+  return {
+    path: relativePath,
+    bytes: stats.size,
+    sha256: crypto.createHash("sha256").update(content).digest("hex"),
   };
 }
 
@@ -81,6 +113,35 @@ if (-not (Get-Command pdftoppm -ErrorAction SilentlyContinue)) {
 if (-not (Get-Command pdfinfo -ErrorAction SilentlyContinue)) {
   throw "Poppler pdfinfo is required. Install it with: choco install poppler -y"
 }
+
+function Test-ManifestFiles {
+  $ManifestPath = Join-Path $Root "manifest.json"
+  if (-not (Test-Path $ManifestPath)) {
+    throw "Missing manifest.json in the kit directory."
+  }
+
+  $Manifest = Get-Content $ManifestPath -Raw | ConvertFrom-Json
+  foreach ($File in $Manifest.files) {
+    $RelativePath = [string]$File.path
+    $FilePath = Join-Path $Root $RelativePath
+    if (-not (Test-Path $FilePath)) {
+      throw "Manifest file missing: $RelativePath"
+    }
+
+    $ActualBytes = (Get-Item $FilePath).Length
+    if ([int64]$File.bytes -ne $ActualBytes) {
+      throw "Manifest byte mismatch for $($RelativePath): expected $($File.bytes), got $ActualBytes"
+    }
+
+    $ActualHash = (Get-FileHash -Algorithm SHA256 -Path $FilePath).Hash.ToLowerInvariant()
+    $ExpectedHash = ([string]$File.sha256).ToLowerInvariant()
+    if ($ActualHash -ne $ExpectedHash) {
+      throw "Manifest SHA-256 mismatch for $($RelativePath): expected $ExpectedHash, got $ActualHash"
+    }
+  }
+}
+
+Test-ManifestFiles
 
 if (-not $AppPath) {
   $AppDir = Join-Path $Root "app"
@@ -136,8 +197,10 @@ Run in PowerShell from this directory:
   .\\verify-kit.ps1
 
 The script expands ${windowsZipName(version)} into .\\app, exports sample.md to
-candidate.pdf, then compares candidate.pdf against reference.pdf. Any pixel
-difference fails the check.
+candidate.pdf, then compares candidate.pdf against reference.pdf. It also checks
+manifest.json before export so the sample, reference PDF, app zip, and verifier
+are the exact files that were packaged together. Any hash or pixel difference
+fails the check.
 `;
 }
 
