@@ -7,13 +7,49 @@
   "scripts": {
     "build:helper": "bash scripts/build-native-helper.sh",
     "diagnose:pdf": "node scripts/pdf-bbox-diff.js",
+    "dist:mac": "npm run prepare:assets && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg zip",
+    "dist:win": "npm run prepare:assets && electron-builder --win nsis zip --x64",
     "export:sample": "electron . --export-pdf fixtures/gildong-10.1.5-final.md /tmp/scconvert-electron-candidate.pdf --format centered",
+    "pack:mac": "npm run prepare:assets && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dir",
+    "pack:win": "npm run prepare:assets && electron-builder --win dir --x64",
+    "prepare:assets": "npm run prepare:fonts",
+    "prepare:fonts": "node scripts/prepare-fonts.js",
     "start": "electron .",
     "test": "node --test",
     "verify:pdf": "bash scripts/verify-pdf-fidelity.sh"
   },
+  "build": {
+    "appId": "studio.gojip.scconvert",
+    "productName": "Scenario Converter",
+    "directories": {
+      "output": "dist"
+    },
+    "extraResources": [
+      {
+        "from": "build/fonts",
+        "to": "fonts",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ]
+    }
+  },
   "devDependencies": {
-    "electron": "43.0.0"
+    "electron": "43.0.0",
+    "electron-builder": "^26.15.3"
   },
   "dependencies": {
     "pdfkit": "^0.19.1"
