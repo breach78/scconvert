@@ -73,6 +73,10 @@ After receiving a returned Windows kit directory, verify the result on macOS wit
 npm run verify:windows-result -- --result-dir /path/to/returned/windows-fidelity-kit
 ```
 
+This check does not only trust the Windows report. It re-compares the returned
+`candidate.pdf` against `reference.pdf` on macOS with pixel and normalized text
+fidelity checks.
+
 The workflow expects private URL secrets for the exact centered PDF fonts:
 
 - `SCONVERT_REGULAR_FONT_URL`

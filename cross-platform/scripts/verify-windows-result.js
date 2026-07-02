@@ -1,12 +1,16 @@
 #!/usr/bin/env node
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { verifyPdfFidelity } = require("./verify-pdf-fidelity");
 
 async function verifyWindowsResult(options = {}) {
   const resultDir = path.resolve(options.cwd ?? process.cwd(), requireResultDir(options.resultDir));
   const resultPath = path.join(resultDir, "windows-fidelity-result.json");
   const reportPath = path.join(resultDir, "report", "report.txt");
+  const referencePath = path.join(resultDir, "reference.pdf");
   const candidatePath = path.join(resultDir, "candidate.pdf");
+  const localReportDir = path.join(resultDir, "returned-verification-report");
+  const runPdfFidelity = options.verifyPdfFidelity ?? verifyPdfFidelity;
 
   const [result, report] = await Promise.all([
     readJson(resultPath),
@@ -25,13 +29,25 @@ async function verifyWindowsResult(options = {}) {
     throw new Error("Windows fidelity report does not include PASS extracted text");
   }
 
-  await requireFile(candidatePath, "Returned Windows candidate PDF is missing");
+  await Promise.all([
+    requireFile(referencePath, "Returned Windows reference PDF is missing"),
+    requireFile(candidatePath, "Returned Windows candidate PDF is missing"),
+  ]);
+
+  await runPdfFidelity({
+    referencePdf: referencePath,
+    candidatePdf: candidatePath,
+    outputDir: localReportDir,
+    compareText: true,
+  });
 
   return {
     resultDir,
     resultPath,
     reportPath,
+    referencePath,
     candidatePath,
+    localReportDir,
     status: result.status,
     message: result.message,
     report,
@@ -76,6 +92,7 @@ async function main() {
   process.stdout.write(`${result.resultPath}\n`);
   process.stdout.write(`${result.reportPath}\n`);
   process.stdout.write(`${result.candidatePath}\n`);
+  process.stdout.write(`${result.localReportDir}\n`);
 }
 
 if (require.main === module) {

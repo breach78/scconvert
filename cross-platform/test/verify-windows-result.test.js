@@ -18,11 +18,13 @@ test("parses returned Windows result verifier options", () => {
 
 test("accepts a returned Windows fidelity result with PASS report", async () => {
   const resultDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-win-result-"));
+  let verificationOptions = null;
 
   await writeFile(
     path.join(resultDir, "windows-fidelity-result.json"),
     JSON.stringify({ status: "PASS", message: "matched" })
   );
+  await writeFile(path.join(resultDir, "reference.pdf"), "pdf");
   await writeFile(path.join(resultDir, "candidate.pdf"), "pdf");
   await writeFile(path.join(resultDir, "report", "report.txt"), [
     "reference_pages=14",
@@ -33,10 +35,19 @@ test("accepts a returned Windows fidelity result with PASS report", async () => 
   ].join("\n"));
 
   try {
-    const result = await verifyWindowsResult({ resultDir });
+    const result = await verifyWindowsResult({
+      resultDir,
+      verifyPdfFidelity: async (options) => {
+        verificationOptions = options;
+      },
+    });
 
     assert.equal(result.status, "PASS");
     assert.equal(result.report.includes("PASS pdf fidelity check"), true);
+    assert.equal(verificationOptions.referencePdf, path.join(resultDir, "reference.pdf"));
+    assert.equal(verificationOptions.candidatePdf, path.join(resultDir, "candidate.pdf"));
+    assert.equal(verificationOptions.outputDir, path.join(resultDir, "returned-verification-report"));
+    assert.equal(verificationOptions.compareText, true);
   } finally {
     await fs.rm(resultDir, { recursive: true, force: true });
   }
