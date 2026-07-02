@@ -16,8 +16,11 @@ function parseExportArgs(argv) {
     mode: "exportPdf",
     inputPath,
     outputPath,
+    comparisonMode: readFlag(argv, "--comparison"),
     format: readOption(argv, "--format", "centered"),
+    oldInputPath: readOption(argv, "--old-input", null),
     settingsPath: readOption(argv, "--settings", null),
+    showChangedScenesOnly: readFlag(argv, "--changed-scenes-only"),
   };
 }
 
@@ -27,6 +30,10 @@ function readOption(argv, name, fallback) {
     return fallback;
   }
   return argv[index + 1] ?? fallback;
+}
+
+function readFlag(argv, name) {
+  return argv.includes(name);
 }
 
 module.exports = {

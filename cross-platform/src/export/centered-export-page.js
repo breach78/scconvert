@@ -2,6 +2,7 @@ const { parseMarkdown } = require("../core/parser");
 const { planCenteredLayout } = require("../core/centered-layout");
 const { planKoreanLayout } = require("../core/korean-layout");
 const { createDefaultConfig } = require("../core/layout-config");
+const { renderChangedScenesOnly, renderElements } = require("../core/scenario-diff");
 const { renderCenteredHtml } = require("./centered-html");
 const { renderKoreanHtml } = require("./korean-html");
 
@@ -10,12 +11,18 @@ const REGULAR_FONT = "SansMonoCJKFinalDraft";
 const BOLD_FONT = "SansMonoCJKFinalDraft-Bold";
 
 window.scconvertExport = {
-  async renderCenteredDocument({ source, config, fontSources }) {
+  async renderCenteredDocument({ comparisonMode, oldSource, showChangedScenesOnly, source, config, fontSources }) {
     const resolvedConfig = createDefaultConfig(config);
     await loadFontFaces(fontSources);
     await document.fonts.ready;
 
-    const elements = parseMarkdown(source, { format: "centered" });
+    const elements = renderDocumentElements({
+      comparisonMode,
+      format: "centered",
+      oldSource,
+      showChangedScenesOnly,
+      source,
+    });
     const layout = planCenteredLayout(elements, {
       config: resolvedConfig,
       measurer: createDomTextMeasurer(resolvedConfig),
@@ -31,12 +38,18 @@ window.scconvertExport = {
     };
   },
 
-  async renderKoreanDocument({ source, config, fontSources }) {
+  async renderKoreanDocument({ comparisonMode, oldSource, showChangedScenesOnly, source, config, fontSources }) {
     const resolvedConfig = createDefaultConfig({ formatType: "korean", ...config });
     await loadFontFaces(fontSources);
     await document.fonts.ready;
 
-    const elements = parseMarkdown(source, { format: "korean" });
+    const elements = renderDocumentElements({
+      comparisonMode,
+      format: "korean",
+      oldSource,
+      showChangedScenesOnly,
+      source,
+    });
     const layout = planKoreanLayout(elements, {
       config: resolvedConfig,
       measurer: createDomKoreanTextMeasurer(resolvedConfig),
@@ -52,6 +65,18 @@ window.scconvertExport = {
     };
   },
 };
+
+function renderDocumentElements({ comparisonMode, format, oldSource = "", showChangedScenesOnly, source }) {
+  const newElements = parseMarkdown(source, { format });
+  if (!comparisonMode) {
+    return newElements;
+  }
+
+  const oldElements = parseMarkdown(oldSource, { format });
+  return showChangedScenesOnly
+    ? renderChangedScenesOnly(oldElements, newElements)
+    : renderElements(oldElements, newElements);
+}
 
 async function loadFontFaces(fontSources = {}) {
   const pending = [];

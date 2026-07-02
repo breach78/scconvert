@@ -11,10 +11,12 @@ async function exportPdfWithElectron(BrowserWindow, command, options = {}) {
   const settings = command.settingsPath
     ? await readJson(path.resolve(cwd, command.settingsPath))
     : {};
-  const nativeResult = await tryExportWithNativeHelper(command, {
-    cwd,
-    settings,
-  });
+  const nativeResult = command.comparisonMode
+    ? null
+    : await tryExportWithNativeHelper(command, {
+      cwd,
+      settings,
+    });
 
   if (nativeResult) {
     return nativeResult;
@@ -30,6 +32,9 @@ async function exportPdfWithElectron(BrowserWindow, command, options = {}) {
     settings,
   });
   const source = await fs.readFile(inputPath, "utf8");
+  const oldSource = command.oldInputPath
+    ? await fs.readFile(path.resolve(cwd, command.oldInputPath), "utf8")
+    : "";
   const window = new BrowserWindow({
     show: false,
     webPreferences: {
@@ -45,7 +50,14 @@ async function exportPdfWithElectron(BrowserWindow, command, options = {}) {
       ? "renderKoreanDocument"
       : "renderCenteredDocument";
     const renderResult = await window.webContents.executeJavaScript(
-      `window.scconvertExport.${rendererName}(${JSON.stringify({ source, config: settings, fontSources: fontAssets.sources })})`,
+      `window.scconvertExport.${rendererName}(${JSON.stringify({
+        comparisonMode: Boolean(command.comparisonMode),
+        oldSource,
+        showChangedScenesOnly: Boolean(command.showChangedScenesOnly),
+        source,
+        config: settings,
+        fontSources: fontAssets.sources,
+      })})`,
       true
     );
 

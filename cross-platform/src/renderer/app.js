@@ -332,6 +332,7 @@ function exportOptions() {
     format: state.config.formatType,
     settings: { ...state.config },
     comparisonMode: state.comparisonMode,
+    oldSource: state.oldMarkdownText,
     showChangedScenesOnly: state.showChangedScenesOnly,
   };
 }

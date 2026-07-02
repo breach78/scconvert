@@ -19,8 +19,36 @@ test("parses the hidden-window PDF export command", () => {
     mode: "exportPdf",
     inputPath: "input.md",
     outputPath: "output.pdf",
+    comparisonMode: false,
     format: "centered",
+    oldInputPath: null,
     settingsPath: "settings.json",
+    showChangedScenesOnly: false,
+  });
+});
+
+test("parses comparison PDF export options", () => {
+  const command = parseExportArgs([
+    "/electron",
+    ".",
+    "--export-pdf",
+    "new.md",
+    "output.pdf",
+    "--comparison",
+    "--old-input",
+    "old.md",
+    "--changed-scenes-only",
+  ]);
+
+  assert.deepEqual(command, {
+    mode: "exportPdf",
+    inputPath: "new.md",
+    outputPath: "output.pdf",
+    comparisonMode: true,
+    format: "centered",
+    oldInputPath: "old.md",
+    settingsPath: null,
+    showChangedScenesOnly: true,
   });
 });
 

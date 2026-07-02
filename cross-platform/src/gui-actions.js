@@ -32,7 +32,10 @@ async function savePdfFromSource({
   exporter = exportPdfWithElectron,
   format = "centered",
   now = new Date(),
+  oldSource = "",
   ownerWindow,
+  comparisonMode = false,
+  showChangedScenesOnly = false,
   settings = {},
   source,
 }) {
@@ -54,13 +57,18 @@ async function savePdfFromSource({
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-gui-"));
 
   try {
-    const { inputPath, settingsPath } = await writeExportInputs(tempDir, source, settings);
+    const { inputPath, oldInputPath, settingsPath } = await writeExportInputs(tempDir, source, settings, {
+      oldSource: comparisonMode ? oldSource : "",
+    });
     const exportResult = await exporter(BrowserWindow, {
       mode: "exportPdf",
+      comparisonMode,
       inputPath,
+      oldInputPath,
       outputPath,
       format,
       settingsPath,
+      showChangedScenesOnly,
     });
 
     return {
@@ -77,6 +85,9 @@ async function renderPreviewPdfFromSource({
   BrowserWindow,
   exporter = exportPdfWithElectron,
   format = "centered",
+  oldSource = "",
+  comparisonMode = false,
+  showChangedScenesOnly = false,
   settings = {},
   source,
 }) {
@@ -86,13 +97,18 @@ async function renderPreviewPdfFromSource({
 
   const previewDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-preview-"));
   const outputPath = path.join(previewDir, "preview.pdf");
-  const { inputPath, settingsPath } = await writeExportInputs(previewDir, source, settings);
+  const { inputPath, oldInputPath, settingsPath } = await writeExportInputs(previewDir, source, settings, {
+    oldSource: comparisonMode ? oldSource : "",
+  });
   const exportResult = await exporter(BrowserWindow, {
     mode: "exportPdf",
+    comparisonMode,
     inputPath,
+    oldInputPath,
     outputPath,
     format,
     settingsPath,
+    showChangedScenesOnly,
   });
 
   return {
@@ -103,14 +119,18 @@ async function renderPreviewPdfFromSource({
   };
 }
 
-async function writeExportInputs(tempDir, source, settings) {
+async function writeExportInputs(tempDir, source, settings, { oldSource = "" } = {}) {
   const inputPath = path.join(tempDir, "source.md");
+  const oldInputPath = oldSource ? path.join(tempDir, "old-source.md") : null;
   const settingsPath = path.join(tempDir, "settings.json");
 
   await fs.writeFile(inputPath, source, "utf8");
+  if (oldInputPath) {
+    await fs.writeFile(oldInputPath, oldSource, "utf8");
+  }
   await fs.writeFile(settingsPath, `${JSON.stringify(settings ?? {}, null, 2)}\n`, "utf8");
 
-  return { inputPath, settingsPath };
+  return { inputPath, oldInputPath, settingsPath };
 }
 
 function defaultPdfName(source, now = new Date()) {

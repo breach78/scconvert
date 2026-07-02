@@ -140,6 +140,36 @@ test("renders a preview PDF with selected format and settings", async () => {
   }
 });
 
+test("renders a comparison preview with old and new source paths", async () => {
+  const calls = [];
+
+  const result = await renderPreviewPdfFromSource({
+    BrowserWindow: function BrowserWindowStub() {},
+    async exporter(BrowserWindow, command) {
+      calls.push({ BrowserWindow, command });
+      assert.equal(await fs.readFile(command.inputPath, "utf8"), "# 새 원고\n");
+      assert.equal(await fs.readFile(command.oldInputPath, "utf8"), "# 이전 원고\n");
+      await fs.writeFile(command.outputPath, "pdf");
+      return { backend: "test", outputPath: command.outputPath };
+    },
+    comparisonMode: true,
+    oldSource: "# 이전 원고\n",
+    showChangedScenesOnly: true,
+    source: "# 새 원고\n",
+    format: "centered",
+  });
+
+  try {
+    assert.equal(result.backend, "test");
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].command.comparisonMode, true);
+    assert.equal(calls[0].command.showChangedScenesOnly, true);
+    assert.ok(calls[0].command.oldInputPath);
+  } finally {
+    await fs.rm(result.previewDir, { recursive: true, force: true });
+  }
+});
+
 test("does not export when the save dialog is canceled", async () => {
   const result = await savePdfFromSource({
     BrowserWindow: function BrowserWindowStub() {},

@@ -36,6 +36,7 @@ test("renderer exposes the Swift app editor, comparison, preview, and settings s
   assert.match(script, /여기는 노트 영역/);
   assert.match(script, /centeredShowRightSceneNumber/);
   assert.match(script, /koreanCharacterAlignment/);
+  assert.match(script, /oldSource:\s*state\.oldMarkdownText/);
   assert.match(script, /function stepFontSetting/);
   assert.match(script, /function clampFontSize/);
   assert.match(script, /window\.setTimeout\(renderPreview,\s*300\)/);

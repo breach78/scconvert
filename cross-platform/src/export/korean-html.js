@@ -149,9 +149,13 @@ function renderLayoutItem(item, config) {
   const element = item.element;
   const font = fontForElement(element, config);
   const text = item.text ?? textForElement(element);
+  const content = shouldRenderRuns(element, text)
+    ? renderTextRuns(element, runTransformForElement(element))
+    : escapeHtml(text);
 
   return tag("div", {
-    class: `script-item korean-element element-${element.type}`,
+    class: `script-item korean-element element-${element.type} ${changeClass(element.changeType)}`,
+    "data-change-type": element.changeType || "unchanged",
     "data-element-type": element.type,
     style: style({
       left: `${roundPt(item.x)}pt`,
@@ -163,14 +167,16 @@ function renderLayoutItem(item, config) {
       "font-weight": font.weight,
       "text-align": alignmentForElement(element),
     }),
-  }, escapeHtml(text));
+  }, content);
 }
 
 function renderDialogueBlock(item, config) {
   const nameWeight = config.koreanIsCharacterBold ? "700" : "400";
+  const changeType = item.element.changeType || "unchanged";
   return [
     tag("div", {
-      class: "script-item dialogue-name",
+      class: `script-item dialogue-name ${changeClass(changeType)}`,
+      "data-change-type": changeType,
       "data-element-type": "character",
       style: style({
         left: `${roundPt(item.nameX)}pt`,
@@ -186,7 +192,8 @@ function renderDialogueBlock(item, config) {
       }),
     }, escapeHtml(item.nameText)),
     tag("div", {
-      class: "script-item dialogue-text",
+      class: `script-item dialogue-text ${changeClass(changeType)}`,
+      "data-change-type": changeType,
       "data-element-type": "dialogue",
       style: style({
         left: `${roundPt(item.textX)}pt`,
@@ -220,6 +227,29 @@ function textForElement(element) {
   return element.type === "sceneHeading" || element.type === "transition"
     ? element.text.toUpperCase()
     : element.text;
+}
+
+function shouldRenderRuns(element, renderedText) {
+  return Array.isArray(element.textRuns) &&
+    element.textRuns.length > 0 &&
+    renderedText === textForElement(element);
+}
+
+function renderTextRuns(element, transform) {
+  return element.textRuns.map((run) => tag("span", {
+    class: `change-run ${changeClass(run.changeType)}`,
+    "data-change-type": run.changeType || "unchanged",
+  }, escapeHtml(transform(run.text)))).join("");
+}
+
+function runTransformForElement(element) {
+  return element.type === "sceneHeading" || element.type === "transition"
+    ? (value) => value.toUpperCase()
+    : (value) => value;
+}
+
+function changeClass(changeType = "unchanged") {
+  return `change-${changeType}`;
 }
 
 function alignmentForElement(element) {
@@ -268,6 +298,19 @@ body {
   box-sizing: border-box;
   white-space: pre-wrap;
   line-height: normal;
+}
+.change-added {
+  background: rgb(255 235 51 / 55%);
+}
+.change-deleted {
+  color: rgb(0 0 0 / 35%);
+  background: rgb(255 140 140 / 35%);
+}
+.change-sceneChanged {
+  background: rgb(255 245 115 / 28%);
+}
+.change-run {
+  display: inline;
 }
 `.trim();
 }

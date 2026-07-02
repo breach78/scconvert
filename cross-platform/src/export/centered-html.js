@@ -130,10 +130,14 @@ function renderLayoutItem(item, config) {
   const element = item.element;
   const font = fontForElement(element, config);
   const text = item.kind === "line" && item.text != null ? item.text : textForElement(element);
-  const classes = ["script-item", `element-${element.type}`];
+  const classes = ["script-item", `element-${element.type}`, changeClass(element.changeType)];
+  const content = shouldRenderRuns(element, text)
+    ? renderTextRuns(element, runTransformForElement(element))
+    : escapeHtml(text);
 
   return tag("div", {
     class: classes.join(" "),
+    "data-change-type": element.changeType || "unchanged",
     "data-element-type": element.type,
     style: style({
       left: `${roundPt(item.x)}pt`,
@@ -145,7 +149,7 @@ function renderLayoutItem(item, config) {
       "font-weight": font.weight,
       "text-align": alignmentForElement(element),
     }),
-  }, escapeHtml(text));
+  }, content);
 }
 
 function renderLeftSceneNumber(item, config) {
@@ -201,6 +205,29 @@ function textForElement(element) {
     return element.text.toUpperCase();
   }
   return element.text;
+}
+
+function shouldRenderRuns(element, renderedText) {
+  return Array.isArray(element.textRuns) &&
+    element.textRuns.length > 0 &&
+    renderedText === textForElement(element);
+}
+
+function renderTextRuns(element, transform) {
+  return element.textRuns.map((run) => tag("span", {
+    class: `change-run ${changeClass(run.changeType)}`,
+    "data-change-type": run.changeType || "unchanged",
+  }, escapeHtml(transform(run.text)))).join("");
+}
+
+function runTransformForElement(element) {
+  return element.type === "sceneHeading" || element.type === "transition"
+    ? (value) => value.toUpperCase()
+    : (value) => value;
+}
+
+function changeClass(changeType = "unchanged") {
+  return `change-${changeType}`;
 }
 
 function alignmentForElement(element) {
@@ -265,6 +292,19 @@ body {
 .scene-number {
   font-family: "${REGULAR_FONT}", "Courier New", monospace;
   text-align: right;
+}
+.change-added {
+  background: rgb(255 235 51 / 55%);
+}
+.change-deleted {
+  color: rgb(0 0 0 / 35%);
+  background: rgb(255 140 140 / 35%);
+}
+.change-sceneChanged {
+  background: rgb(255 245 115 / 28%);
+}
+.change-run {
+  display: inline;
 }
 `.trim();
 }

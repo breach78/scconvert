@@ -52,8 +52,8 @@ test("renders Korean cover and body pages as positioned PDF HTML", () => {
   assert.match(html, /data-element-type="coverTitle" style="[^"]*top: 252\.54pt/);
   assert.match(html, /class="korean-legal" style="[^"]*bottom: 85pt/);
   assert.match(html, />1\. INT\. 방 - 낮</);
-  assert.match(html, /class="script-item dialogue-name"/);
-  assert.match(html, /class="script-item dialogue-text"/);
+  assert.match(html, /class="script-item dialogue-name [^"]*"/);
+  assert.match(html, /class="script-item dialogue-text [^"]*"/);
 });
 
 test("escapes Korean screenplay text before injecting it into HTML", () => {

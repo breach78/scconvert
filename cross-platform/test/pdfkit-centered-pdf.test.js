@@ -42,6 +42,22 @@ test("right-aligns scene numbers using measured text width", () => {
   );
 });
 
+test("parses change runs from rendered HTML spans", () => {
+  const pages = parseRenderedCenteredHtml(`
+    <section class="page body-page" data-page-number="1">
+      <div class="script-item element-dialogue change-added" data-change-type="added" data-element-type="dialogue" style="left: 180pt; top: 72pt; width: 252.2pt; height: 17pt; font-size: 12pt; font-weight: 400; text-align: left">난 <span class="change-run change-added" data-change-type="added">지금은</span> 안 간다.</div>
+    </section>
+  `);
+
+  assert.equal(pages[0].items[0].text, "난 지금은 안 간다.");
+  assert.equal(pages[0].items[0].changeType, "added");
+  assert.deepEqual(pages[0].items[0].textRuns, [
+    { text: "난 ", changeType: "unchanged" },
+    { text: "지금은", changeType: "added" },
+    { text: " 안 간다.", changeType: "unchanged" },
+  ]);
+});
+
 test("centers cover items using measured text width", () => {
   const item = {
     align: null,

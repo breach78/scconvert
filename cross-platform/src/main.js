@@ -51,18 +51,24 @@ function registerIpcHandlers() {
 
   ipcMain.handle("scconvert:save-pdf", (event, payload = {}) => savePdfFromSource({
     BrowserWindow,
+    comparisonMode: payload.comparisonMode,
     dialog,
     format: payload.format,
+    oldSource: payload.oldSource,
     ownerWindow: BrowserWindow.fromWebContents(event.sender),
     settings: payload.settings,
+    showChangedScenesOnly: payload.showChangedScenesOnly,
     source: payload.source,
   }));
 
   ipcMain.handle("scconvert:preview-pdf", async (event, payload = {}) => {
     const result = await renderPreviewPdfFromSource({
       BrowserWindow,
+      comparisonMode: payload.comparisonMode,
       format: payload.format,
+      oldSource: payload.oldSource,
       settings: payload.settings,
+      showChangedScenesOnly: payload.showChangedScenesOnly,
       source: payload.source,
     });
     const stalePreviewDir = previousPreviewDir;

@@ -62,7 +62,15 @@ function drawItem(document, item) {
     align,
   });
 
+  if (item.textRuns.length > 0) {
+    drawTextRuns(document, item, point);
+    return;
+  }
+
+  drawChangeBackground(document, item, point, textWidth);
+  applyTextOpacity(document, item);
   document.text(item.text, point.x, point.y, textOptionsForItem(item, align));
+  document.fillOpacity(1);
 }
 
 function drawDisclaimer(document, item) {
@@ -127,6 +135,60 @@ function wrapTextLines(document, text, width) {
   }
 
   return lines;
+}
+
+function drawTextRuns(document, item, point) {
+  let cursorX = point.x;
+
+  for (const run of item.textRuns) {
+    const width = document.widthOfString(run.text);
+    drawRunBackground(document, run.changeType, cursorX, point.y, width, item.fontSize);
+    document.fillOpacity(textOpacityForChange(run.changeType, item.changeType));
+    document.fillColor("black");
+    document.text(run.text, cursorX, point.y, { lineBreak: false });
+    cursorX += width;
+  }
+
+  document.fillOpacity(1);
+}
+
+function drawChangeBackground(document, item, point, textWidth) {
+  drawRunBackground(document, item.changeType, point.x, point.y, textWidth, item.fontSize);
+}
+
+function drawRunBackground(document, changeType, x, y, width, fontSize) {
+  const color = backgroundColorForChange(changeType);
+
+  if (!color || width <= 0) {
+    return;
+  }
+
+  document.save();
+  document.fillOpacity(color.opacity);
+  document.rect(x, y, width, fontSize * 1.28).fill(color.value);
+  document.restore();
+}
+
+function applyTextOpacity(document, item) {
+  document.fillOpacity(textOpacityForChange(item.changeType, item.changeType));
+  document.fillColor("black");
+}
+
+function textOpacityForChange(changeType, itemChangeType) {
+  return changeType === "deleted" || itemChangeType === "deleted" ? 0.35 : 1;
+}
+
+function backgroundColorForChange(changeType) {
+  if (changeType === "added") {
+    return { value: "#ffeb33", opacity: 0.55 };
+  }
+  if (changeType === "deleted") {
+    return { value: "#ff8c8c", opacity: 0.35 };
+  }
+  if (changeType === "sceneChanged") {
+    return { value: "#fff573", opacity: 0.28 };
+  }
+  return null;
 }
 
 function textTopOffset(item) {
@@ -203,7 +265,9 @@ function parseDivItems(html) {
       fontSize: pt(styles["font-size"]) || 12,
       fontWeight: styles["font-weight"] || "400",
       height: pt(styles.height),
-      text: decodeHtml(divMatch[2]),
+      changeType: attrs["data-change-type"] || "unchanged",
+      text: textContent(divMatch[2]),
+      textRuns: parseTextRuns(divMatch[2]),
       top: styles.top ? pt(styles.top) : null,
       type: attrs["data-element-type"] || "",
       width: pt(styles.width),
@@ -244,6 +308,46 @@ function decodeHtml(value) {
     .replaceAll("&lt;", "<")
     .replaceAll("&gt;", ">")
     .replaceAll("&amp;", "&");
+}
+
+function textContent(value) {
+  return decodeHtml(String(value).replace(/<[^>]*>/g, ""));
+}
+
+function parseTextRuns(value) {
+  const html = String(value);
+  if (!html.includes("<span")) {
+    return [];
+  }
+
+  const runs = [];
+  const spanPattern = /<span\b([^>]*)>([\s\S]*?)<\/span>/g;
+  let cursor = 0;
+  let match;
+
+  while ((match = spanPattern.exec(html)) !== null) {
+    appendRun(runs, html.slice(cursor, match.index), "unchanged");
+    const attrs = parseAttributes(match[1]);
+    appendRun(runs, match[2], attrs["data-change-type"] || "unchanged");
+    cursor = match.index + match[0].length;
+  }
+
+  appendRun(runs, html.slice(cursor), "unchanged");
+  return runs;
+}
+
+function appendRun(runs, html, changeType) {
+  const text = textContent(html);
+  if (!text) {
+    return;
+  }
+
+  const last = runs[runs.length - 1];
+  if (last?.changeType === changeType) {
+    last.text += text;
+  } else {
+    runs.push({ text, changeType });
+  }
 }
 
 function pt(value) {
