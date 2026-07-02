@@ -92,7 +92,6 @@ const elements = {
   centeredParagraphSpacing: document.querySelector(".centered-paragraph-spacing"),
   previewFrame: document.querySelector(".preview-frame"),
   previewLoading: document.querySelector(".preview-loading"),
-  openButton: document.querySelector(".open-button"),
   saveButton: document.querySelector(".save-button"),
   statusBar: document.querySelector(".status-bar"),
 };
@@ -167,7 +166,6 @@ function bindEvents() {
     });
   });
 
-  elements.openButton.addEventListener("click", openMarkdown);
   elements.saveButton.addEventListener("click", savePdf);
 }
 
@@ -246,18 +244,6 @@ function centeredParagraphSpacing() {
   return 18.5 * Math.pow(state.config.centeredFontSize / 12.0, 6.0);
 }
 
-async function openMarkdown() {
-  await runAction(async () => {
-    const result = await window.scconvert.openMarkdown();
-    if (result.canceled) {
-      setStatus("열기를 취소했습니다.");
-      return;
-    }
-    setLatestSource(result.source);
-    setStatus(`열었습니다: ${result.filePath}`);
-  });
-}
-
 async function savePdf() {
   if (state.latestMarkdownText.trim().length === 0) {
     setStatus("저장할 원고가 없습니다.", true);
@@ -278,7 +264,7 @@ async function savePdf() {
 
 function schedulePreview() {
   window.clearTimeout(previewTimer);
-  previewTimer = window.setTimeout(renderPreview, 500);
+  previewTimer = window.setTimeout(renderPreview, 300);
 }
 
 async function renderPreview() {
@@ -334,7 +320,6 @@ async function runAction(action) {
 }
 
 function setBusy(isBusy) {
-  elements.openButton.disabled = isBusy;
   elements.saveButton.disabled = isBusy;
 }
 

@@ -62,6 +62,8 @@
             </div>
           </fieldset>
 
+          <hr class="settings-divider" />
+
           <section class="format-settings centered-settings" data-format-panel="centered">
             <fieldset class="settings-group">
               <legend>폰트 &amp; 스타일</legend>
@@ -120,6 +122,7 @@
                 <span>트랜지션 볼드</span>
                 <input type="checkbox" data-setting="koreanIsTransitionBold" />
               </label>
+              <hr class="settings-divider" />
               <div class="alignment-control">
                 <span>캐릭터 이름 정렬</span>
                 <div class="segmented-control" role="group" aria-label="캐릭터 이름 정렬">
@@ -146,7 +149,6 @@
         <div class="preview-toolbar">
           <strong>미리보기</strong>
           <div class="preview-actions">
-            <button class="secondary-button open-button" type="button">열기</button>
             <button class="primary-button save-button" type="button">PDF 저장</button>
           </div>
         </div>
@@ -154,7 +156,7 @@
           <div class="preview-loading" role="status">PDF 생성 중...</div>
           <iframe class="preview-frame" title="PDF 미리보기"></iframe>
         </div>
-        <div class="status-bar" role="status" aria-live="polite">준비됨</div>
+        <div class="status-bar visually-hidden" role="status" aria-live="polite">준비됨</div>
       </section>
     </main>
     <script src="./app.js"></script>

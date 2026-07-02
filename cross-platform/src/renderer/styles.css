@@ -29,7 +29,7 @@ button {
 
 .app-shell {
   display: grid;
-  grid-template-columns: minmax(430px, 0.95fr) minmax(520px, 1.1fr);
+  grid-template-columns: minmax(400px, 0.95fr) minmax(500px, 1.1fr);
   overflow: hidden;
 }
 
@@ -219,7 +219,7 @@ button {
 }
 
 .settings-panel {
-  gap: 18px;
+  gap: 20px;
   overflow: auto;
   padding: 16px;
   background: #fff;
@@ -243,7 +243,14 @@ button {
 .format-settings {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
+}
+
+.settings-divider {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid #d4d8df;
 }
 
 .setting-row,
@@ -351,4 +358,16 @@ button {
 
 .is-hidden {
   display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
