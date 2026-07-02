@@ -28,6 +28,29 @@ const CenteredLayout = Object.freeze({
   sceneNumberGap: 10.0,
 });
 
+const KoreanLayout = Object.freeze({
+  marginTop: 99.2,
+  marginBottom: 85.0,
+  marginLeft: 85.0,
+  marginRight: 85.0,
+  sceneLeft: 85.0,
+  sceneRight: 85.0,
+  actionLeft: 85.0,
+  actionRight: 85.0,
+  characterLeftAligned: 105.0,
+  dialogueLeft: 85.0,
+  dialogueRight: 113.35,
+  dialogueIndent: 168.8,
+  transitionLeft: 300.0,
+  transitionRight: 85.0,
+  centeredLeft: 85.0,
+  centeredRight: 85.0,
+  paragraphSpacing: 13.0,
+  lineSpacing: 1.0,
+  pageNumberTop: 74.0,
+  pageNumberRight: 75.0,
+});
+
 function createDefaultConfig(overrides = {}) {
   return {
     formatType: "centered",
@@ -36,6 +59,11 @@ function createDefaultConfig(overrides = {}) {
     centeredIsSceneHeadingBold: true,
     centeredIsTransitionBold: false,
     centeredShowRightSceneNumber: false,
+    koreanFontSize: 11.0,
+    koreanIsSceneBold: true,
+    koreanIsCharacterBold: true,
+    koreanIsTransitionBold: false,
+    koreanCharacterAlignment: "right",
     ...overrides,
   };
 }
@@ -87,11 +115,48 @@ function centeredWidth(type) {
   }
 }
 
+function koreanXPosition(type) {
+  switch (type) {
+    case "sceneHeading":
+      return KoreanLayout.sceneLeft;
+    case "action":
+      return KoreanLayout.actionLeft;
+    case "transition":
+      return KoreanLayout.transitionLeft;
+    case "centered":
+      return KoreanLayout.centeredLeft;
+    default:
+      return KoreanLayout.marginLeft;
+  }
+}
+
+function koreanWidth(type) {
+  switch (type) {
+    case "sceneHeading":
+      return PAGE.width - KoreanLayout.sceneLeft - KoreanLayout.sceneRight;
+    case "action":
+      return PAGE.width - KoreanLayout.actionLeft - KoreanLayout.actionRight;
+    case "dialogue":
+    case "character":
+    case "parenthetical":
+      return PAGE.width - KoreanLayout.dialogueLeft - KoreanLayout.dialogueRight;
+    case "transition":
+      return PAGE.width - KoreanLayout.transitionLeft - KoreanLayout.transitionRight;
+    case "centered":
+      return PAGE.width - KoreanLayout.centeredLeft - KoreanLayout.centeredRight;
+    default:
+      return PAGE.width - KoreanLayout.marginLeft - KoreanLayout.marginRight;
+  }
+}
+
 module.exports = {
   PAGE,
   CenteredLayout,
+  KoreanLayout,
   centeredParagraphSpacing,
   centeredWidth,
   centeredXPosition,
   createDefaultConfig,
+  koreanWidth,
+  koreanXPosition,
 };

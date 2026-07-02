@@ -20,7 +20,7 @@ async function exportPdfWithElectron(BrowserWindow, command, options = {}) {
     return nativeResult;
   }
 
-  if (command.format !== "centered") {
+  if (command.format !== "centered" && command.format !== "korean") {
     throw new Error(`Unsupported export format without native helper: ${command.format}`);
   }
 
@@ -41,8 +41,11 @@ async function exportPdfWithElectron(BrowserWindow, command, options = {}) {
 
   try {
     await window.loadFile(path.join(__dirname, "centered-export-page.html"));
+    const rendererName = command.format === "korean"
+      ? "renderKoreanDocument"
+      : "renderCenteredDocument";
     const renderResult = await window.webContents.executeJavaScript(
-      `window.scconvertExport.renderCenteredDocument(${JSON.stringify({ source, config: settings, fontSources: fontAssets.sources })})`,
+      `window.scconvertExport.${rendererName}(${JSON.stringify({ source, config: settings, fontSources: fontAssets.sources })})`,
       true
     );
 

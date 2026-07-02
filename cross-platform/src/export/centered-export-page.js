@@ -1,7 +1,9 @@
 const { parseMarkdown } = require("../core/parser");
 const { planCenteredLayout } = require("../core/centered-layout");
+const { planKoreanLayout } = require("../core/korean-layout");
 const { createDefaultConfig } = require("../core/layout-config");
 const { renderCenteredHtml } = require("./centered-html");
+const { renderKoreanHtml } = require("./korean-html");
 
 const PT_TO_PX = 96 / 72;
 const REGULAR_FONT = "SansMonoCJKFinalDraft";
@@ -20,6 +22,27 @@ window.scconvertExport = {
     });
     const coverItems = elements.filter((element) => isCenteredCoverElement(element.type));
     const html = renderCenteredHtml({ coverItems, layout, config: resolvedConfig, fontSources });
+
+    return {
+      html,
+      coverPages: coverItems.length > 0 ? 1 : 0,
+      bodyPages: layout.pages.length,
+      totalPages: layout.pages.length + (coverItems.length > 0 ? 1 : 0),
+    };
+  },
+
+  async renderKoreanDocument({ source, config, fontSources }) {
+    const resolvedConfig = createDefaultConfig({ formatType: "korean", ...config });
+    await loadFontFaces(fontSources);
+    await document.fonts.ready;
+
+    const elements = parseMarkdown(source, { format: "korean" });
+    const layout = planKoreanLayout(elements, {
+      config: resolvedConfig,
+      measurer: createDomKoreanTextMeasurer(resolvedConfig),
+    });
+    const coverItems = elements.filter((element) => isKoreanCoverElement(element.type));
+    const html = renderKoreanHtml({ coverItems, layout, config: resolvedConfig, fontSources });
 
     return {
       html,
@@ -91,6 +114,54 @@ function createDomTextMeasurer(config) {
   };
 }
 
+function createDomKoreanTextMeasurer(config) {
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  const lineHeightCache = new Map();
+
+  return {
+    measureBlock(block) {
+      if (block.type === "dialogue") {
+        return Math.max(
+          lineHeightForKoreanBlock({ ...block, type: "character" }, config, lineHeightCache),
+          this.wrapLines({ ...block, text: block.dialogueText, width: block.textWidth }).reduce(
+            (sum, line) => sum + line.height,
+            0
+          )
+        );
+      }
+      return this.wrapLines(block).reduce((sum, line) => sum + line.height, 0);
+    },
+    wrapLines(block) {
+      const text = block.text ?? "";
+      const width = block.width;
+      const words = text.split(/\s+/).filter(Boolean);
+      const lines = [];
+      let line = "";
+
+      for (const word of words) {
+        const candidate = line.length > 0 ? `${line} ${word}` : word;
+        if (line.length === 0 || measureKoreanTextWidth(context, candidate, block, config) <= width) {
+          line = candidate;
+          continue;
+        }
+
+        lines.push(line);
+        line = word;
+      }
+
+      if (line.length > 0) {
+        lines.push(line);
+      }
+
+      const height = lineHeightForKoreanBlock(block, config, lineHeightCache);
+      return (lines.length > 0 ? lines : [""]).flatMap((value) =>
+        splitLongKoreanLineIfNeeded(context, value, block, config, width, height)
+      );
+    },
+  };
+}
+
 function splitLongLineIfNeeded(context, text, element, config, width, height) {
   if (measureTextWidth(context, text, element, config) <= width) {
     return [{ text, height }];
@@ -113,13 +184,62 @@ function splitLongLineIfNeeded(context, text, element, config, width, height) {
   return lines;
 }
 
+function splitLongKoreanLineIfNeeded(context, text, block, config, width, height) {
+  if (measureKoreanTextWidth(context, text, block, config) <= width) {
+    return [{ text, height }];
+  }
+
+  const lines = [];
+  let start = 0;
+
+  while (start < text.length) {
+    let end = start + 1;
+    while (end <= text.length && measureKoreanTextWidth(context, text.slice(start, end), block, config) <= width) {
+      end += 1;
+    }
+
+    const length = Math.max(1, end - start - 1);
+    lines.push({ text: text.slice(start, start + length), height });
+    start += length;
+  }
+
+  return lines;
+}
+
 function measureTextWidth(context, text, element, config) {
   context.font = canvasFontForElement(element, config);
   return context.measureText(text).width / PT_TO_PX;
 }
 
+function measureKoreanTextWidth(context, text, block, config) {
+  context.font = canvasFontForKoreanBlock(block, config);
+  return context.measureText(text).width / PT_TO_PX;
+}
+
 function lineHeightForElement(element, config, cache) {
   const key = canvasFontForElement(element, config);
+  if (cache.has(key)) {
+    return cache.get(key);
+  }
+
+  const probe = document.createElement("div");
+  probe.textContent = "Hg가";
+  probe.style.position = "absolute";
+  probe.style.visibility = "hidden";
+  probe.style.left = "-9999px";
+  probe.style.top = "-9999px";
+  probe.style.whiteSpace = "nowrap";
+  probe.style.font = key;
+  probe.style.lineHeight = "normal";
+  document.body.appendChild(probe);
+  const height = Math.ceil(probe.getBoundingClientRect().height / PT_TO_PX);
+  probe.remove();
+  cache.set(key, height);
+  return height;
+}
+
+function lineHeightForKoreanBlock(block, config, cache) {
+  const key = canvasFontForKoreanBlock(block, config);
   if (cache.has(key)) {
     return cache.get(key);
   }
@@ -154,6 +274,20 @@ function canvasFontForElement(element, config) {
   return `${isBold ? "700" : "400"} ${fontSizePx}px ${fontFamily}`;
 }
 
+function canvasFontForKoreanBlock(block, config) {
+  const isBold =
+    block.type === "centered" ||
+    (block.type === "sceneHeading" && config.koreanIsSceneBold) ||
+    (block.type === "character" && config.koreanIsCharacterBold) ||
+    (block.type === "transition" && config.koreanIsTransitionBold);
+  const fontSizePx = config.koreanFontSize * PT_TO_PX;
+  const fontFamily = isBold
+    ? `"${BOLD_FONT}", "${REGULAR_FONT}", "Courier New", monospace`
+    : `"${REGULAR_FONT}", "Courier New", monospace`;
+
+  return `${isBold ? "700" : "400"} ${fontSizePx}px ${fontFamily}`;
+}
+
 function textForElement(element) {
   if (element.type === "sceneHeading" || element.type === "transition") {
     return element.text.toUpperCase();
@@ -163,4 +297,8 @@ function textForElement(element) {
 
 function isCenteredCoverElement(type) {
   return ["title", "revision", "date", "author", "company", "contact"].includes(type);
+}
+
+function isKoreanCoverElement(type) {
+  return ["coverTitle", "coverVersion", "coverDate", "coverAuthor", "coverProduction", "coverContact"].includes(type);
 }

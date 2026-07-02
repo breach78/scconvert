@@ -48,7 +48,7 @@ function drawItem(document, item) {
   const fontName = isBold(item) ? "bold" : "regular";
   document.font(fontName).fontSize(item.fontSize).fillColor("black");
 
-  if (item.className.includes("cover-disclaimer")) {
+  if (item.className.includes("cover-disclaimer") || item.className.includes("korean-legal")) {
     drawDisclaimer(document, item);
     return;
   }
@@ -62,9 +62,7 @@ function drawItem(document, item) {
     align,
   });
 
-  document.text(item.text, point.x, point.y, {
-    lineBreak: false,
-  });
+  document.text(item.text, point.x, point.y, textOptionsForItem(item, align));
 }
 
 function drawDisclaimer(document, item) {
@@ -155,6 +153,22 @@ function effectiveAlign(item) {
     return "center";
   }
   return "left";
+}
+
+function textOptionsForItem(item, align) {
+  if (shouldWrapItem(item)) {
+    return {
+      align,
+      lineBreak: true,
+      width: item.width,
+    };
+  }
+
+  return { lineBreak: false };
+}
+
+function shouldWrapItem(item) {
+  return item.className.includes("korean-element") || item.className.includes("dialogue-text");
 }
 
 function parseRenderedCenteredHtml(html) {
