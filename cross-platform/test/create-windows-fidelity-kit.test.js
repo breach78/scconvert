@@ -44,7 +44,7 @@ test("builds a Windows fidelity kit from existing reference and zip files", asyn
       [
         "sample.md",
         "reference.pdf",
-        "Scenario Converter-0.1.0-win.zip",
+        "Wango-0.1.0-win.zip",
         "verify-pdf-fidelity.js",
       ]
     );
@@ -60,12 +60,12 @@ test("builds a Windows fidelity kit from existing reference and zip files", asyn
 test("uses stable kit paths and Windows zip name", () => {
   const paths = kitPaths({ outputDir: "/tmp/kit", version: "0.1.0" });
 
-  assert.equal(windowsZipName("0.1.0"), "Scenario Converter-0.1.0-win.zip");
+  assert.equal(windowsZipName("0.1.0"), "Wango-0.1.0-win.zip");
   assert.equal(paths.manifest, "/tmp/kit/manifest.json");
   assert.equal(paths.sample, "/tmp/kit/sample.md");
   assert.equal(paths.referencePdf, "/tmp/kit/reference.pdf");
   assert.equal(paths.verifyKitBatch, "/tmp/kit/verify-kit.cmd");
-  assert.equal(paths.windowsZip, "/tmp/kit/Scenario Converter-0.1.0-win.zip");
+  assert.equal(paths.windowsZip, "/tmp/kit/Wango-0.1.0-win.zip");
 });
 
 test("Windows command launcher runs the PowerShell verifier with execution policy bypass", () => {

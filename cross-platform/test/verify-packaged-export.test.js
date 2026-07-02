@@ -19,7 +19,7 @@ test("parses packaged export verification options", () => {
     "--report-dir",
     "report",
     "--app",
-    "Scenario Converter",
+    "Wango",
     "--compare-text",
     "--timeout-ms",
     "9000",
@@ -29,7 +29,7 @@ test("parses packaged export verification options", () => {
   assert.equal(options.reference, "reference.pdf");
   assert.equal(options.candidate, "candidate.pdf");
   assert.equal(options.reportDir, "report");
-  assert.equal(options.app, "Scenario Converter");
+  assert.equal(options.app, "Wango");
   assert.equal(options.compareText, true);
   assert.equal(options.timeoutMs, 9000);
 });
@@ -46,12 +46,12 @@ test("defaults to the macOS arm64 packaged app executable", () => {
     arch: "arm64",
     cwd: "/repo/cross-platform",
     platform: "darwin",
-    productName: "Scenario Converter",
+    productName: "Wango",
   });
 
   assert.equal(
     executable,
-    "/repo/cross-platform/dist/mac-arm64/Scenario Converter.app/Contents/MacOS/Scenario Converter"
+    "/repo/cross-platform/dist/mac-arm64/Wango.app/Contents/MacOS/Wango"
   );
 });
 
@@ -60,8 +60,8 @@ test("defaults to the Windows x64 packaged app executable", () => {
     arch: "x64",
     cwd: "C:\\repo\\cross-platform",
     platform: "win32",
-    productName: "Scenario Converter",
+    productName: "Wango",
   });
 
-  assert.equal(executable, "C:\\repo\\cross-platform/dist/win-unpacked/Scenario Converter.exe");
+  assert.equal(executable, "C:\\repo\\cross-platform/dist/win-unpacked/Wango.exe");
 });

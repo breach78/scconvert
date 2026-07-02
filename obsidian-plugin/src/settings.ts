@@ -2,6 +2,7 @@ export type ScenarioFormat = "korean" | "centered";
 export type KoreanCharacterAlignment = "right" | "left";
 
 export interface ScenarioConverterSettings {
+  appPath?: string;
   helperPath?: string;
   centeredFontSize: number;
   centeredIsCharacterBold: boolean;

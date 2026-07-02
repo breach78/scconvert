@@ -6,10 +6,13 @@ const test = require("node:test");
 const {
   defaultPdfName,
   ensurePdfExtension,
+  chooseObsidianVault,
+  installObsidianPlugin: installObsidianPluginAction,
   openMarkdownFile,
   renderPreviewPdfFromSource,
   savePdfFromSource,
 } = require("../src/gui-actions");
+const { installObsidianPlugin: installPluginFiles } = require("../src/obsidian-plugin-installer");
 
 test("builds a default PDF name from the title and draft headings", () => {
   const name = defaultPdfName(
@@ -52,6 +55,121 @@ test("opens a selected markdown file", async () => {
       filePath,
       source: "# 길동\n",
     });
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("chooses an Obsidian vault folder", async () => {
+  const result = await chooseObsidianVault({
+    dialog: {
+      async showOpenDialog(ownerWindow, options) {
+        assert.deepEqual(options.properties, ["openDirectory"]);
+        assert.equal(options.title, "Obsidian 볼트 선택");
+        return { canceled: false, filePaths: ["/tmp/vault"] };
+      },
+    },
+    ownerWindow: {},
+  });
+
+  assert.deepEqual(result, {
+    canceled: false,
+    vaultPath: "/tmp/vault",
+  });
+});
+
+test("installs the bundled Obsidian plugin with the current app executable path", async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-obsidian-plugin-test-"));
+  const vaultPath = path.join(tmpDir, "vault");
+  const sourceDir = path.join(tmpDir, "plugin-source");
+  const appPath = "/Applications/Wango.app/Contents/MacOS/Wango";
+
+  await fs.mkdir(vaultPath, { recursive: true });
+  await fs.mkdir(sourceDir, { recursive: true });
+  await fs.writeFile(path.join(sourceDir, "main.js"), "plugin main", "utf8");
+  await fs.writeFile(path.join(sourceDir, "manifest.json"), "{\"id\":\"scenario-converter\"}\n", "utf8");
+
+  try {
+    const result = await installPluginFiles({
+      appPath,
+      pluginSourceDir: sourceDir,
+      vaultPath,
+    });
+
+    const pluginDir = path.join(vaultPath, ".obsidian", "plugins", "scenario-converter");
+    assert.equal(result.pluginDir, pluginDir);
+    assert.equal(await fs.readFile(path.join(pluginDir, "main.js"), "utf8"), "plugin main");
+    assert.equal(await fs.readFile(path.join(pluginDir, "manifest.json"), "utf8"), "{\"id\":\"scenario-converter\"}\n");
+    assert.deepEqual(JSON.parse(await fs.readFile(path.join(pluginDir, "data.json"), "utf8")), {
+      appPath,
+    });
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("installs through an existing symlinked Obsidian plugin folder", async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-obsidian-plugin-link-test-"));
+  const vaultPath = path.join(tmpDir, "vault");
+  const sourceDir = path.join(tmpDir, "plugin-source");
+  const pluginParentDir = path.join(vaultPath, ".obsidian", "plugins");
+  const appPath = "/Applications/Wango.app/Contents/MacOS/Wango";
+
+  await fs.mkdir(sourceDir, { recursive: true });
+  await fs.mkdir(pluginParentDir, { recursive: true });
+  await fs.writeFile(path.join(sourceDir, "main.js"), "plugin main", "utf8");
+  await fs.writeFile(path.join(sourceDir, "manifest.json"), "{\"id\":\"scenario-converter\"}\n", "utf8");
+  await fs.symlink(sourceDir, path.join(pluginParentDir, "scenario-converter"));
+
+  try {
+    const result = await installPluginFiles({
+      appPath,
+      pluginSourceDir: sourceDir,
+      vaultPath,
+    });
+
+    assert.equal(result.pluginDir, path.join(vaultPath, ".obsidian", "plugins", "scenario-converter"));
+    assert.deepEqual(JSON.parse(await fs.readFile(path.join(sourceDir, "data.json"), "utf8")), {
+      appPath,
+    });
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("shows a completion dialog after installing the Obsidian plugin from the app", async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-obsidian-plugin-dialog-test-"));
+  const vaultPath = path.join(tmpDir, "vault");
+  const sourceDir = path.join(tmpDir, "plugin-source");
+  const appPath = "/Applications/Wango.app/Contents/MacOS/Wango";
+  const ownerWindow = {};
+  const messages = [];
+
+  await fs.mkdir(vaultPath, { recursive: true });
+  await fs.mkdir(sourceDir, { recursive: true });
+  await fs.writeFile(path.join(sourceDir, "main.js"), "plugin main", "utf8");
+  await fs.writeFile(path.join(sourceDir, "manifest.json"), "{\"id\":\"scenario-converter\"}\n", "utf8");
+
+  try {
+    const result = await installObsidianPluginAction({
+      appPath,
+      dialog: {
+        async showMessageBox(window, options) {
+          messages.push({ options, window });
+          return { response: 0 };
+        },
+      },
+      ownerWindow,
+      pluginSourceDir: sourceDir,
+      vaultPath,
+    });
+
+    assert.equal(result.pluginDir, path.join(vaultPath, ".obsidian", "plugins", "scenario-converter"));
+    assert.equal(messages.length, 1);
+    assert.equal(messages[0].window, ownerWindow);
+    assert.equal(messages[0].options.type, "info");
+    assert.equal(messages[0].options.title, "설치 완료");
+    assert.match(messages[0].options.message, /Obsidian 플러그인이 설치되었습니다/);
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }

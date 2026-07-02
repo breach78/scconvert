@@ -7,7 +7,7 @@
       content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self' file:"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Scenario Converter</title>
+    <title>시나리오 완고</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -20,7 +20,7 @@
 
         <section class="tab-panel editor-panel is-active" data-panel="editor" aria-label="원고 편집">
           <div class="panel-header">
-            <strong class="editor-title">마크다운 편집기</strong>
+            <strong class="editor-title">파운틴 편집기</strong>
             <div class="editor-controls">
               <span class="control-label">입력 모드</span>
               <div class="segmented-control" role="group" aria-label="입력 모드">
@@ -148,6 +148,18 @@
               </dl>
             </fieldset>
           </section>
+
+          <fieldset class="settings-group obsidian-settings">
+            <legend>Obsidian 플러그인</legend>
+            <div class="obsidian-controls">
+              <label class="obsidian-vault-field">
+                <span>볼트</span>
+                <input class="obsidian-vault-path" type="text" readonly placeholder="Obsidian 볼트를 선택하세요" />
+              </label>
+              <button class="secondary-button choose-obsidian-vault" type="button">볼트 선택</button>
+              <button class="primary-button install-obsidian-plugin" type="button" disabled>플러그인 설치</button>
+            </div>
+          </fieldset>
         </section>
       </section>
 

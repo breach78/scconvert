@@ -6,7 +6,7 @@ const { promisify } = require("node:util");
 const { verifyPdfFidelity } = require("./verify-pdf-fidelity");
 
 const execFileAsync = promisify(execFile);
-const PRODUCT_NAME = "Scenario Converter";
+const PRODUCT_NAME = "Wango";
 const DEFAULT_EXPORT_TIMEOUT_MS = 300000;
 
 async function verifyPackagedExport(options = {}) {

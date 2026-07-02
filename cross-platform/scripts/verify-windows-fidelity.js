@@ -5,7 +5,7 @@ const {
   verifyPackagedExport,
 } = require("./verify-packaged-export");
 
-const DEFAULT_WINDOWS_APP = path.join("dist", "win-unpacked", "Scenario Converter.exe");
+const DEFAULT_WINDOWS_APP = path.join("dist", "win-unpacked", "Wango.exe");
 
 async function verifyWindowsFidelity(options = {}) {
   if (!options.reference) {

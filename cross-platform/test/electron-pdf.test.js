@@ -6,7 +6,7 @@ const test = require("node:test");
 const { exportPdfWithElectron } = require("../src/export/electron-pdf");
 
 test("uses the JS/PDFKit renderer even when a native helper exists", async () => {
-  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-electron-pdf-test-"));
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "wango-pdf-test-"));
   const inputPath = path.join(tmpDir, "source.md");
   const outputPath = path.join(tmpDir, "output.pdf");
   const helperPath = path.join(tmpDir, "build", "bin", "scconvert-helper");

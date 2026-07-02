@@ -154,6 +154,8 @@ const DEFAULT_CONFIG = Object.freeze({
 const state = {
   activeTab: "editor",
   comparisonMode: false,
+  obsidianPluginInstalled: loadObsidianPluginInstalled(),
+  obsidianVaultPath: loadObsidianVaultPath(),
   showChangedScenesOnly: false,
   oldMarkdownText: "",
   latestMarkdownText: DEFAULT_MARKDOWN_TEXT,
@@ -175,6 +177,9 @@ const elements = {
   latestEditor: document.querySelector(".latest-editor"),
   compareLatestEditor: document.querySelector(".compare-latest-editor"),
   oldEditor: document.querySelector(".old-editor"),
+  obsidianVaultPath: document.querySelector(".obsidian-vault-path"),
+  chooseObsidianVault: document.querySelector(".choose-obsidian-vault"),
+  installObsidianPlugin: document.querySelector(".install-obsidian-plugin"),
   formatButtons: Array.from(document.querySelectorAll("[data-format]")),
   formatPanels: Array.from(document.querySelectorAll("[data-format-panel]")),
   alignmentButtons: Array.from(document.querySelectorAll("[data-alignment]")),
@@ -265,6 +270,8 @@ function bindEvents() {
   });
 
   elements.saveButton.addEventListener("click", savePdf);
+  elements.chooseObsidianVault.addEventListener("click", chooseObsidianVault);
+  elements.installObsidianPlugin.addEventListener("click", installObsidianPlugin);
 }
 
 function setLatestSource(value) {
@@ -282,6 +289,7 @@ function render() {
   renderTabs();
   renderEditorMode();
   renderSettings();
+  renderObsidianSettings();
 }
 
 function renderTabs() {
@@ -294,7 +302,7 @@ function renderTabs() {
 }
 
 function renderEditorMode() {
-  elements.editorTitle.textContent = state.comparisonMode ? "버전 비교" : "마크다운 편집기";
+  elements.editorTitle.textContent = state.comparisonMode ? "버전 비교" : "파운틴 편집기";
   elements.inputModeButtons.forEach((button) => {
     button.classList.toggle("is-active", button.dataset.inputMode === activeInputMode());
   });
@@ -321,6 +329,14 @@ function renderSettings() {
   setOutput("centeredFontSize", state.config.centeredFontSize);
   setOutput("koreanFontSize", state.config.koreanFontSize);
   elements.centeredParagraphSpacing.textContent = `${centeredParagraphSpacing().toFixed(1)} pt`;
+}
+
+function renderObsidianSettings() {
+  elements.obsidianVaultPath.value = state.obsidianVaultPath;
+  elements.installObsidianPlugin.textContent = state.obsidianPluginInstalled
+    ? "플러그인 재설치"
+    : "플러그인 설치";
+  elements.installObsidianPlugin.disabled = state.obsidianVaultPath.trim().length === 0;
 }
 
 function setOutput(name, value) {
@@ -376,6 +392,43 @@ async function savePdf() {
       return;
     }
     setStatus(`PDF 저장 완료: ${result.outputPath}`);
+  });
+}
+
+async function chooseObsidianVault() {
+  await runAction(async () => {
+    setBusy(true);
+    setStatus("Obsidian 볼트 선택 중...");
+    const result = await window.scconvert.chooseObsidianVault();
+    if (result.canceled) {
+      setStatus("Obsidian 볼트 선택을 취소했습니다.");
+      return;
+    }
+    if (state.obsidianVaultPath !== result.vaultPath) {
+      state.obsidianPluginInstalled = false;
+      saveObsidianPluginInstalled(false);
+    }
+    state.obsidianVaultPath = result.vaultPath;
+    saveObsidianVaultPath(result.vaultPath);
+    renderObsidianSettings();
+    setStatus(`Obsidian 볼트 선택됨: ${result.vaultPath}`);
+  });
+}
+
+async function installObsidianPlugin() {
+  if (state.obsidianVaultPath.trim().length === 0) {
+    setStatus("Obsidian 볼트를 먼저 선택하세요.", true);
+    return;
+  }
+
+  await runAction(async () => {
+    setBusy(true);
+    setStatus("Obsidian 플러그인 설치 중...");
+    const result = await window.scconvert.installObsidianPlugin(state.obsidianVaultPath);
+    state.obsidianPluginInstalled = true;
+    saveObsidianPluginInstalled(true);
+    renderObsidianSettings();
+    setStatus(`Obsidian 플러그인 설치 완료: ${result.pluginDir}`);
   });
 }
 
@@ -439,9 +492,43 @@ async function runAction(action) {
 
 function setBusy(isBusy) {
   elements.saveButton.disabled = isBusy;
+  elements.chooseObsidianVault.disabled = isBusy;
+  elements.installObsidianPlugin.disabled = isBusy || state.obsidianVaultPath.trim().length === 0;
 }
 
 function setStatus(message, isError = false) {
   elements.statusBar.textContent = message;
   elements.statusBar.classList.toggle("is-error", isError);
+}
+
+function loadObsidianVaultPath() {
+  try {
+    return window.localStorage.getItem("scconvert.obsidianVaultPath") || "";
+  } catch {
+    return "";
+  }
+}
+
+function saveObsidianVaultPath(vaultPath) {
+  try {
+    window.localStorage.setItem("scconvert.obsidianVaultPath", vaultPath);
+  } catch {
+    // Local storage can be unavailable in unusual embedded contexts.
+  }
+}
+
+function loadObsidianPluginInstalled() {
+  try {
+    return window.localStorage.getItem("scconvert.obsidianPluginInstalled") === "true";
+  } catch {
+    return false;
+  }
+}
+
+function saveObsidianPluginInstalled(isInstalled) {
+  try {
+    window.localStorage.setItem("scconvert.obsidianPluginInstalled", isInstalled ? "true" : "false");
+  } catch {
+    // Local storage can be unavailable in unusual embedded contexts.
+  }
 }

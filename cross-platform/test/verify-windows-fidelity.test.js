@@ -37,7 +37,7 @@ test("defaults to the Windows packaged executable", () => {
   assert.equal(options.app, null);
   assert.equal(options.sample, "fixtures/gildong-10.1.5-final.md");
   assert.equal(options.outputDir, "build/windows-fidelity");
-  assert.equal(DEFAULT_WINDOWS_APP, "dist/win-unpacked/Scenario Converter.exe");
+  assert.equal(DEFAULT_WINDOWS_APP, "dist/win-unpacked/Wango.exe");
 });
 
 test("requires a macOS reference PDF", async () => {

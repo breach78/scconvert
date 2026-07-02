@@ -3,6 +3,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { exportPdfWithElectron } = require("./export/electron-pdf");
+const { installObsidianPlugin: installPlugin } = require("./obsidian-plugin-installer");
 
 async function openMarkdownFile({ dialog, ownerWindow }) {
   const result = await dialog.showOpenDialog(ownerWindow, {
@@ -24,6 +25,46 @@ async function openMarkdownFile({ dialog, ownerWindow }) {
     filePath,
     source: await fs.readFile(filePath, "utf8"),
   };
+}
+
+async function chooseObsidianVault({ dialog, ownerWindow }) {
+  const result = await dialog.showOpenDialog(ownerWindow, {
+    buttonLabel: "선택",
+    properties: ["openDirectory"],
+    title: "Obsidian 볼트 선택",
+  });
+
+  if (result.canceled || result.filePaths.length === 0) {
+    return { canceled: true };
+  }
+
+  return {
+    canceled: false,
+    vaultPath: result.filePaths[0],
+  };
+}
+
+async function installObsidianPlugin({
+  appPath,
+  dialog,
+  ownerWindow,
+  pluginSourceDir,
+  vaultPath,
+}) {
+  const result = await installPlugin({ appPath, pluginSourceDir, vaultPath });
+
+  if (dialog?.showMessageBox) {
+    await dialog.showMessageBox(ownerWindow, {
+      buttons: ["확인"],
+      defaultId: 0,
+      detail: "Obsidian에서 플러그인을 활성화하면 바로 사용할 수 있습니다.",
+      message: "Obsidian 플러그인이 설치되었습니다.",
+      title: "설치 완료",
+      type: "info",
+    });
+  }
+
+  return result;
 }
 
 async function savePdfFromSource({
@@ -175,8 +216,10 @@ function ensurePdfExtension(filePath) {
 }
 
 module.exports = {
+  chooseObsidianVault,
   defaultPdfName,
   ensurePdfExtension,
+  installObsidianPlugin,
   openMarkdownFile,
   renderPreviewPdfFromSource,
   savePdfFromSource,

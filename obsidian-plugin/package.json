@@ -2,7 +2,7 @@
   "name": "scenario-converter-obsidian-plugin",
   "version": "0.1.0",
   "private": true,
-  "description": "Obsidian plugin scaffold for Scenario Converter.",
+  "description": "Obsidian plugin for 시나리오 완고.",
   "main": "main.js",
   "scripts": {
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",

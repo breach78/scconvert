@@ -6,7 +6,7 @@ const production = process.argv[2] === "production";
 
 const context = await esbuild.context({
   banner: {
-    js: "/* Scenario Converter Obsidian plugin */"
+    js: "/* Wango Obsidian plugin */"
   },
   entryPoints: ["src/main.ts"],
   bundle: true,

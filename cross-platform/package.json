@@ -1,20 +1,21 @@
 {
-  "name": "scconvert-electron",
+  "name": "wango",
   "version": "0.1.0",
   "private": true,
-  "description": "Local cross-platform Scenario Converter shell.",
+  "description": "Local cross-platform Wango shell.",
   "main": "src/main.js",
   "scripts": {
     "build:helper": "bash scripts/build-native-helper.sh",
     "diagnose:pdf": "node scripts/pdf-bbox-diff.js",
     "dist:mac": "npm run prepare:assets && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg zip",
     "dist:win": "npm run prepare:assets && electron-builder --win nsis zip --x64",
-    "export:sample": "electron . --export-pdf fixtures/gildong-10.1.5-final.md /tmp/scconvert-electron-candidate.pdf --format centered",
+    "export:sample": "electron . --export-pdf fixtures/gildong-10.1.5-final.md /tmp/wango-candidate.pdf --format centered",
     "pack:mac": "npm run prepare:assets && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dir",
     "pack:win": "npm run prepare:assets && electron-builder --win dir --x64",
     "prepare:windows-fidelity-kit": "node scripts/create-windows-fidelity-kit.js",
-    "prepare:assets": "npm run prepare:fonts",
+    "prepare:assets": "npm run prepare:obsidian-plugin && npm run prepare:fonts",
     "prepare:fonts": "node scripts/prepare-fonts.js",
+    "prepare:obsidian-plugin": "npm --prefix ../obsidian-plugin run build",
     "restore:ci-fonts": "node scripts/restore-fonts-from-env.js",
     "start": "electron .",
     "test": "node --test",
@@ -26,8 +27,8 @@
     "verify:win-package": "node scripts/verify-win-package.js"
   },
   "build": {
-    "appId": "studio.gojip.scconvert",
-    "productName": "Scenario Converter",
+    "appId": "studio.gojip.wango",
+    "productName": "Wango",
     "directories": {
       "output": "dist"
     },
@@ -47,16 +48,30 @@
         "filter": [
           "**/*"
         ]
+      },
+      {
+        "from": "../obsidian-plugin",
+        "to": "obsidian-plugin",
+        "filter": [
+          "main.js",
+          "manifest.json",
+          "README.md"
+        ]
       }
     ],
     "mac": {
       "category": "public.app-category.productivity",
+      "icon": "assets/icon.icns",
+      "extendInfo": {
+        "CFBundleDisplayName": "시나리오 완고"
+      },
       "target": [
         "dmg",
         "zip"
       ]
     },
     "win": {
+      "icon": "assets/icon.ico",
       "target": [
         "nsis",
         "zip"

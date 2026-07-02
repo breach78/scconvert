@@ -26,7 +26,7 @@ test("verifies required Windows package artifacts and bundled fonts", async () =
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-win-package-"));
   const paths = windowsPackagePaths({
     cwd: tmpDir,
-    productName: "Scenario Converter",
+    productName: "Wango",
     version: "0.1.0",
   });
 
@@ -52,7 +52,7 @@ test("rejects a Windows package with a mismatched bundled font", async () => {
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-win-package-"));
   const paths = windowsPackagePaths({
     cwd: tmpDir,
-    productName: "Scenario Converter",
+    productName: "Wango",
     version: "0.1.0",
   });
 

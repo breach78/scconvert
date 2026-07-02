@@ -263,6 +263,34 @@ button {
   min-height: 34px;
 }
 
+.obsidian-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.obsidian-vault-field {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.obsidian-vault-field span {
+  color: #555f6d;
+  font-size: 13px;
+}
+
+.obsidian-vault-path {
+  width: 100%;
+  min-height: 30px;
+  border: 1px solid #ccd2dc;
+  border-radius: 4px;
+  padding: 0 8px;
+  background: #f9fafb;
+  color: #242933;
+}
+
 .switch-row {
   grid-template-columns: minmax(140px, 1fr) auto;
 }

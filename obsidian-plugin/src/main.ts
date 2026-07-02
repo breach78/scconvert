@@ -1,11 +1,4 @@
-import {
-  FileSystemAdapter,
-  Notice,
-  Plugin,
-  PluginSettingTab,
-  Setting,
-  type App
-} from "obsidian";
+import { Notice, Plugin, PluginSettingTab, Setting, type App } from "obsidian";
 import { execFile } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -58,9 +51,9 @@ export default class ScenarioConverterPlugin extends Plugin {
       return;
     }
 
-    const helperPath = this.getHelperPath();
-    if (!helperPath) {
-      new Notice("로컬 PDF 헬퍼를 찾을 수 없습니다. npm run build:helper를 실행하세요.");
+    const appPath = this.getAppPath();
+    if (!appPath) {
+      new Notice("시나리오 완고 앱 경로를 찾을 수 없습니다. 앱 설정에서 플러그인을 다시 설치하세요.");
       return;
     }
 
@@ -78,12 +71,16 @@ export default class ScenarioConverterPlugin extends Plugin {
       await writeFile(inputPath, source, "utf8");
       await writeFile(settingsPath, JSON.stringify(this.settings), "utf8");
 
-      await execFileAsync(helperPath, [
-        "--input", inputPath,
-        "--output", outputPath,
+      await execFileAsync(appPath, [
+        "--export-pdf", inputPath, outputPath,
         "--format", format,
         "--settings", settingsPath
-      ]);
+      ], {
+        env: {
+          ...process.env,
+          SCONVERT_DISABLE_NATIVE_HELPER: "1"
+        }
+      });
 
       new Notice(`PDF 저장 완료: ${outputPath}`);
     } catch (error) {
@@ -94,17 +91,8 @@ export default class ScenarioConverterPlugin extends Plugin {
     }
   }
 
-  private getHelperPath(): string | null {
-    if (this.settings.helperPath) {
-      return this.settings.helperPath;
-    }
-
-    const adapter = this.app.vault.adapter;
-    if (!(adapter instanceof FileSystemAdapter) || !this.manifest.dir) {
-      return null;
-    }
-
-    return join(adapter.getBasePath(), this.manifest.dir, "bin", "scconvert-helper");
+  private getAppPath(): string | null {
+    return this.settings.appPath?.trim() || null;
   }
 }
 
@@ -116,10 +104,11 @@ class ScenarioConverterSettingTab extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.createEl("h2", { text: "Scenario Converter" });
+    containerEl.createEl("h2", { text: "시나리오 완고" });
 
     this.addCenteredSection(containerEl);
     this.addKoreanSection(containerEl);
+    this.addAppSection(containerEl);
   }
 
   private addCenteredSection(containerEl: HTMLElement): void {
@@ -192,6 +181,21 @@ class ScenarioConverterSettingTab extends PluginSettingTab {
         .setValue(this.plugin.settings.koreanCharacterAlignment)
         .onChange(async (value) => {
           this.plugin.settings.koreanCharacterAlignment = value as KoreanCharacterAlignment;
+          await this.plugin.saveSettings();
+        }));
+  }
+
+  private addAppSection(containerEl: HTMLElement): void {
+    containerEl.createEl("h3", { text: "앱 연결" });
+
+    new Setting(containerEl)
+      .setName("앱 실행 파일")
+      .setDesc("시나리오 완고 앱에서 설치하면 자동으로 기록됩니다.")
+      .addText((text) => text
+        .setValue(this.plugin.settings.appPath ?? "")
+        .setPlaceholder("/Applications/Wango.app/Contents/MacOS/Wango")
+        .onChange(async (value) => {
+          this.plugin.settings.appPath = value.trim();
           await this.plugin.saveSettings();
         }));
   }

@@ -5,7 +5,7 @@ const path = require("node:path");
 const { BOLD_FONT_FILE, REGULAR_FONT_FILE } = require("../src/export/font-paths");
 
 const MACHINE_X64 = 0x8664;
-const PRODUCT_NAME = "Scenario Converter";
+const PRODUCT_NAME = "Wango";
 
 async function verifyWindowsPackage(options = {}) {
   const cwd = options.cwd ?? path.resolve(__dirname, "..");

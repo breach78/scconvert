@@ -4,7 +4,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { verifyPackagedExport } = require("./verify-packaged-export");
 
-const PRODUCT_NAME = "Scenario Converter";
+const PRODUCT_NAME = "Wango";
 
 async function createWindowsFidelityKit(options = {}) {
   const cwd = options.cwd ?? path.resolve(__dirname, "..");
@@ -381,11 +381,11 @@ function Invoke-PdfExport {
   if (-not $Process.WaitForExit($ExportTimeoutSeconds * 1000)) {
     $Process.Kill()
     $Process.WaitForExit()
-    throw "Scenario Converter export timed out after $ExportTimeoutSeconds seconds."
+    throw "Wango export timed out after $ExportTimeoutSeconds seconds."
   }
 
   if ($Process.ExitCode -ne 0) {
-    throw "Scenario Converter export failed with exit code $($Process.ExitCode)."
+    throw "Wango export failed with exit code $($Process.ExitCode)."
   }
 }
 
@@ -401,9 +401,9 @@ try {
 
   if (-not $AppPath) {
     $AppDir = Join-Path $Root "app"
-    $AppPath = Join-Path $AppDir "Scenario Converter.exe"
+    $AppPath = Join-Path $AppDir "${PRODUCT_NAME}.exe"
     if (-not (Test-Path $AppPath)) {
-      $Zip = Get-ChildItem -Path $Root -Filter "Scenario Converter-*-win.zip" | Select-Object -First 1
+      $Zip = Get-ChildItem -Path $Root -Filter "${PRODUCT_NAME}-*-win.zip" | Select-Object -First 1
       if (-not $Zip) {
         throw "Missing Windows app zip in the kit directory."
       }
@@ -441,7 +441,7 @@ try {
 }
 
 function kitReadme({ version }) {
-  return `Scenario Converter Windows PDF Fidelity Kit
+  return `Wango Windows PDF Fidelity Kit
 
 Version: ${version}
 

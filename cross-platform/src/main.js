@@ -4,6 +4,8 @@ const { app, BrowserWindow, dialog, ipcMain } = require("electron");
 const { parseExportArgs } = require("./export/cli");
 const { exportPdfWithElectron } = require("./export/electron-pdf");
 const {
+  chooseObsidianVault,
+  installObsidianPlugin,
   openMarkdownFile,
   renderPreviewPdfFromSource,
   savePdfFromSource,
@@ -25,7 +27,7 @@ function createMainWindow() {
     height: 860,
     minWidth: 960,
     minHeight: 640,
-    title: "Scenario Converter",
+    title: "시나리오 완고",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -47,6 +49,17 @@ function registerIpcHandlers() {
   ipcMain.handle("scconvert:open-markdown", (event) => openMarkdownFile({
     dialog,
     ownerWindow: BrowserWindow.fromWebContents(event.sender),
+  }));
+
+  ipcMain.handle("scconvert:choose-obsidian-vault", (event) => chooseObsidianVault({
+    dialog,
+    ownerWindow: BrowserWindow.fromWebContents(event.sender),
+  }));
+
+  ipcMain.handle("scconvert:install-obsidian-plugin", (event, payload = {}) => installObsidianPlugin({
+    dialog,
+    ownerWindow: BrowserWindow.fromWebContents(event.sender),
+    vaultPath: payload.vaultPath,
   }));
 
   ipcMain.handle("scconvert:save-pdf", (event, payload = {}) => savePdfFromSource({
