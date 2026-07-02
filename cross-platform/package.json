@@ -16,6 +16,7 @@
     "prepare:fonts": "node scripts/prepare-fonts.js",
     "start": "electron .",
     "test": "node --test",
+    "verify:packaged": "node scripts/verify-packaged-export.js",
     "verify:pdf": "bash scripts/verify-pdf-fidelity.sh"
   },
   "build": {
