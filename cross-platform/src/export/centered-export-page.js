@@ -206,7 +206,7 @@ function createDomKoreanTextMeasurer(config) {
 
         const splitWord = block.type !== "dialogue" &&
           config.koreanCharacterAlignment === "right" &&
-          shouldSplitKoreanWordAfterLine(line)
+          shouldSplitKoreanWordAfterLine(line, config)
           ? splitKoreanWordForRemainingWidth(context, line, token, tokens.slice(index + 1), block, config, wrapWidth)
           : null;
         if (splitWord) {
@@ -262,7 +262,7 @@ function tokenizeKoreanWrapText(text) {
       }
       return tokens;
     }, [])
-    .map(({ separator, text }) => ({ separator, text }));
+    .map(({ forceBreakAfter, separator, text }) => ({ forceBreakAfter, separator, text }));
 }
 
 function splitKoreanSoftBreakWord(word) {
@@ -292,6 +292,10 @@ function appendKoreanToken(line, token) {
 
 function koreanDialogueNameHeight(context, block, config, lineHeight) {
   const text = block.nameText ?? block.text ?? "";
+  if (block.nameAlign === "right" && isKoreanCharacterDescriptionName(text)) {
+    return lineHeight;
+  }
+
   const width = block.nameWidth ?? block.width ?? 0;
   const measuredWidth = measureKoreanTextWidth(context, text, { ...block, type: "character" }, config);
   const relativeDialogueStart = (block.textX ?? KoreanLayout.dialogueIndent) - (block.x ?? 20.0);
@@ -304,13 +308,20 @@ function koreanDialogueNameHeight(context, block, config, lineHeight) {
 
 function koreanDialogueTopOffset(context, block, config, lineHeight) {
   const text = block.nameText ?? block.text ?? "";
+  const offset = (lineHeight + KoreanLayout.lineSpacing) * 2.0;
+  if (block.nameAlign === "left" && isKoreanCharacterDescriptionName(text)) {
+    return offset;
+  }
+
   const width = block.nameWidth ?? block.width ?? 0;
   const rawWidth = measureKoreanTextWidth(context, text, { ...block, type: "character" }, config);
   const compressedWidth = swiftCompressedNameWidth(block.nameAlign, rawWidth, width);
   const relativeDialogueStart = (block.textX ?? KoreanLayout.dialogueIndent) - (block.nameX ?? block.x ?? 20.0);
-  return compressedWidth > relativeDialogueStart
-    ? (lineHeight + KoreanLayout.lineSpacing) * 2.0
-    : 0;
+  return compressedWidth > relativeDialogueStart ? offset : 0;
+}
+
+function isKoreanCharacterDescriptionName(text) {
+  return /\([0-9]+대,\s*[남녀]\)$/.test(String(text).trim());
 }
 
 function swiftCompressedNameWidth(align, rawWidth, targetWidth) {
@@ -343,7 +354,7 @@ function swiftKoreanSplitLineHeight(config) {
   return ((config.koreanFontSize ?? 11.0) * SWIFT_KOREAN_FONT_ASCENT_DESCENT_RATIO) + KoreanLayout.lineSpacing;
 }
 
-function shouldSplitKoreanWordAfterLine(line) {
+function shouldSplitKoreanWordAfterLine(line, config) {
   return !/[.!?]$/.test(String(line).trim());
 }
 

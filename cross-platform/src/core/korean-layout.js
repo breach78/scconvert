@@ -10,6 +10,7 @@ const RENDER_SAFETY_SLACK = 2.0;
 const DIALOGUE_SAFETY_MARGIN = 20.0;
 const CHARACTER_DIALOGUE_GAP = 8.0;
 const PAGE_BREAK_REBALANCE_WIDTH_TOLERANCE = 0.0;
+const KOREAN_QUANTITY_REBALANCE_WIDTH_TOLERANCE = 8.0;
 
 function planKoreanLayout(elements, options = {}) {
   const config = createDefaultConfig(options.config);
@@ -19,6 +20,7 @@ function planKoreanLayout(elements, options = {}) {
     pages: [],
     cursorY: KoreanLayout.marginTop,
     pageNumber: 1,
+    previousDialogueOverflow: 0,
     sceneCounter: 0,
     isFirstPage: true,
   };
@@ -30,7 +32,8 @@ function planKoreanLayout(elements, options = {}) {
   while (index < bodyElements.length) {
     const sceneNumber = sceneNumberForElement(index, bodyElements, state);
     const block = processKoreanElement(index, bodyElements, sceneNumber, config);
-    const spacing = spacingBefore(block.type, previousElementType, state.cursorY);
+    const spacing = spacingBefore(block.type, previousElementType, state.cursorY) +
+      extraSpacingAfterOverflowingDialogue(block.type, previousElementType, state);
     const nextElementMinHeight = block.type === "sceneHeading"
       ? minimumProtectedHeightAfterScene(index + block.itemsConsumed, bodyElements, config, measurer)
       : 0;
@@ -194,17 +197,39 @@ function minimumProtectedHeightAfterScene(index, elements, config, measurer) {
 function drawKoreanBlock(block, state, measurement) {
   const height = measurement.height;
   const drawHeight = height + RENDER_SAFETY_SLACK;
+  const visualHeight = visualKoreanBlockHeight(block, measurement);
   currentPage(state).items.push({
     ...block,
     kind: block.type === "dialogue" ? "dialogueBlock" : "block",
     lines: measurement.lines,
     nameLines: measurement.nameLines,
     dialogueLines: measurement.dialogueLines,
+    dialogueTopOffset: measurement.dialogueTopOffset,
     top: state.cursorY,
     height,
     drawHeight,
   });
   state.cursorY += height;
+  state.previousDialogueOverflow = block.type === "dialogue"
+    ? Math.max(0, visualHeight - height)
+    : 0;
+}
+
+function extraSpacingAfterOverflowingDialogue(currentType, previousElementType, state) {
+  return previousElementType === "dialogue" && currentType === "transition"
+    ? state.previousDialogueOverflow
+    : 0;
+}
+
+function visualKoreanBlockHeight(block, measurement) {
+  if (block.type !== "dialogue") {
+    return measurement.height;
+  }
+
+  return Math.max(
+    sumLineHeights(measurement.nameLines ?? []),
+    (measurement.dialogueTopOffset ?? 0) + sumLineHeights(measurement.dialogueLines ?? [])
+  );
 }
 
 function drawSplittableKoreanElement(block, state, lines, measurer) {
@@ -253,7 +278,8 @@ function rebalanceKoreanPageBreakLine(block, state, line, measurer) {
       continue;
     }
     const candidate = `${previous.text}${separator}${head}`;
-    if (measurer.measureText(block, candidate) >= block.width + PAGE_BREAK_REBALANCE_WIDTH_TOLERANCE) {
+    const tolerance = pageBreakRebalanceWidthTolerance(head, tail);
+    if (measurer.measureText(block, candidate) >= block.width + tolerance) {
       break;
     }
     best = {
@@ -271,6 +297,12 @@ function rebalanceKoreanPageBreakLine(block, state, line, measurer) {
     ...line,
     text: best.text,
   };
+}
+
+function pageBreakRebalanceWidthTolerance(head, tail) {
+  return /^(수백|수천|수만)$/.test(head) && /^[의이가은는을를]/.test(tail)
+    ? KOREAN_QUANTITY_REBALANCE_WIDTH_TOLERANCE
+    : PAGE_BREAK_REBALANCE_WIDTH_TOLERANCE;
 }
 
 function measureKoreanBlock(block, measurer, config = createDefaultConfig({ formatType: "korean" })) {

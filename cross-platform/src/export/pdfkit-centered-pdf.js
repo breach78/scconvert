@@ -15,8 +15,10 @@ const SCENE_NUMBER_TOP_OFFSET = 0.145;
 const SWIFT_NAME_EXPANSION_EFFECT_LEFT = 0.875;
 const SWIFT_NAME_EXPANSION_EFFECT_LEFT_MILD = 0.903;
 const SWIFT_NAME_EXPANSION_EFFECT_LEFT_WIDE = 0.832;
+const SWIFT_CHARACTER_DESCRIPTION_NAME_EXPANSION_EFFECT_LEFT = 0.782;
 const SWIFT_NAME_EXPANSION_EFFECT_RIGHT = 0.925;
 const SWIFT_NAME_EXPANSION_EFFECT_RIGHT_WIDE = 0.917;
+const SWIFT_CHARACTER_DESCRIPTION_NAME_EXPANSION_EFFECT_RIGHT = 0.848;
 
 async function writeCenteredPdfFromHtml({
   html,
@@ -101,7 +103,7 @@ function pdfTextForItem(item) {
 function drawDialogueName(document, item) {
   const align = effectiveAlign(item);
   const rawWidth = document.widthOfString(item.text);
-  const expansionEffect = swiftNameExpansionEffect(align, rawWidth, item.width);
+  const expansionEffect = swiftNameExpansionEffect(align, rawWidth, item.width, item.text);
   const targetWidth = rawWidth > item.width
     ? rawWidth + ((item.width - rawWidth) * expansionEffect)
     : rawWidth;
@@ -118,9 +120,12 @@ function drawDialogueName(document, item) {
   document.fillOpacity(1);
 }
 
-function swiftNameExpansionEffect(align, rawWidth, targetWidth) {
+function swiftNameExpansionEffect(align, rawWidth, targetWidth, text = "") {
   const excessWidth = rawWidth - targetWidth;
   if (align === "right") {
+    if (isKoreanCharacterDescriptionName(text)) {
+      return SWIFT_CHARACTER_DESCRIPTION_NAME_EXPANSION_EFFECT_RIGHT;
+    }
     if (excessWidth < 2.0) {
       return 1.0;
     }
@@ -128,12 +133,19 @@ function swiftNameExpansionEffect(align, rawWidth, targetWidth) {
       ? SWIFT_NAME_EXPANSION_EFFECT_RIGHT_WIDE
       : SWIFT_NAME_EXPANSION_EFFECT_RIGHT;
   }
+  if (isKoreanCharacterDescriptionName(text)) {
+    return SWIFT_CHARACTER_DESCRIPTION_NAME_EXPANSION_EFFECT_LEFT;
+  }
   if (excessWidth >= 30.0) {
     return SWIFT_NAME_EXPANSION_EFFECT_LEFT_WIDE;
   }
   return excessWidth < 15.0
     ? SWIFT_NAME_EXPANSION_EFFECT_LEFT_MILD
     : SWIFT_NAME_EXPANSION_EFFECT_LEFT;
+}
+
+function isKoreanCharacterDescriptionName(text) {
+  return /\([0-9]+대,\s*[남녀]\)$/.test(String(text).trim());
 }
 
 function drawWords(document, text) {
@@ -450,6 +462,7 @@ module.exports = {
   effectiveAlign,
   parseRenderedCenteredHtml,
   pdfTextForItem,
+  swiftNameExpansionEffect,
   wrapTextLines,
   writeCenteredPdfFromHtml,
 };

@@ -89,6 +89,38 @@ test("combines Korean character and dialogue into one dialogue block", () => {
   assert.equal(layout.pages[0].items[0].dialogueText, "대사 하나 (작게) 대사 둘");
 });
 
+test("passes Korean dialogue top offset through to rendered layout items", () => {
+  const layout = planKoreanLayout(
+    [
+      element("character", "영상 이덕형 (60대, 남)"),
+      element("dialogue", "황제께서 세자께 내린 벼슬은 무엇이오?"),
+    ],
+    {
+      config: createDefaultConfig({
+        formatType: "korean",
+        koreanCharacterAlignment: "left",
+      }),
+      measurer: {
+        measureBlock() {
+          return 17;
+        },
+        wrapLines(item) {
+          if (item.isDialogueName) {
+            return [{
+              dialogueTopOffset: 36,
+              height: 17,
+              text: item.text,
+            }];
+          }
+          return [{ text: item.text, height: 17 }];
+        },
+      },
+    }
+  );
+
+  assert.equal(layout.pages[0].items[0].dialogueTopOffset, 36);
+});
+
 test("adds Korean line spacing only between wrapped lines", () => {
   const layout = planKoreanLayout(
     [

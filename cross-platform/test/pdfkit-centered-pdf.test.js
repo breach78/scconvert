@@ -5,6 +5,7 @@ const {
   effectiveAlign,
   parseRenderedCenteredHtml,
   pdfTextForItem,
+  swiftNameExpansionEffect,
   wrapTextLines,
 } = require("../src/export/pdfkit-centered-pdf");
 
@@ -108,6 +109,17 @@ test("maps Korean PDF CJK compatibility text without changing centered output", 
       text: "天下之所可畏者 唯民而已",
     }),
     "天下之所可畏者 唯民而已"
+  );
+});
+
+test("uses the Swift compression effect for Korean character description names", () => {
+  assert.equal(
+    swiftNameExpansionEffect("left", 114.84, 55.8, "영상 이덕형 (60대, 남)"),
+    0.782
+  );
+  assert.equal(
+    swiftNameExpansionEffect("left", 114.84, 55.8, "파발 2 (O.S)"),
+    0.832
   );
 });
 
