@@ -146,6 +146,25 @@ function renderLayoutItem(item, config) {
     return renderDialogueBlock(item, config);
   }
 
+  if (item.kind !== "line" && Array.isArray(item.lines)) {
+    let top = item.top;
+    return item.lines.map((line) => {
+      const rendered = renderSingleLayoutItem({
+        ...item,
+        drawHeight: line.height,
+        height: line.height,
+        text: line.text,
+        top,
+      }, config);
+      top += line.height;
+      return rendered;
+    });
+  }
+
+  return renderSingleLayoutItem(item, config);
+}
+
+function renderSingleLayoutItem(item, config) {
   const element = item.element;
   const font = fontForElement(element, config);
   const text = item.text ?? textForElement(element);
@@ -173,6 +192,11 @@ function renderLayoutItem(item, config) {
 function renderDialogueBlock(item, config) {
   const nameWeight = config.koreanIsCharacterBold ? "700" : "400";
   const changeType = item.element.changeType || "unchanged";
+  const nameLines = item.nameLines ?? [{ text: item.nameText, height: item.height }];
+  const dialogueLines = item.dialogueLines ?? [{ text: item.dialogueText, height: item.height }];
+  const nameHeight = nameLines.reduce((sum, line) => sum + line.height, 0);
+  let dialogueTop = item.top;
+
   return [
     tag("div", {
       class: `script-item dialogue-name ${changeClass(changeType)}`,
@@ -182,7 +206,7 @@ function renderDialogueBlock(item, config) {
         left: `${roundPt(item.nameX)}pt`,
         top: `${roundPt(item.top)}pt`,
         width: `${roundPt(item.nameWidth)}pt`,
-        height: `${roundPt(item.drawHeight ?? item.height)}pt`,
+        height: `${roundPt(nameHeight)}pt`,
         "font-family": nameWeight === "700"
           ? `"${BOLD_FONT}", "${REGULAR_FONT}", "Courier New", monospace`
           : `"${REGULAR_FONT}", "Courier New", monospace`,
@@ -190,23 +214,27 @@ function renderDialogueBlock(item, config) {
         "font-weight": nameWeight,
         "text-align": item.nameAlign,
       }),
-    }, escapeHtml(item.nameText)),
-    tag("div", {
-      class: `script-item dialogue-text ${changeClass(changeType)}`,
-      "data-change-type": changeType,
-      "data-element-type": "dialogue",
-      style: style({
-        left: `${roundPt(item.textX)}pt`,
-        top: `${roundPt(item.top)}pt`,
-        width: `${roundPt(item.textWidth)}pt`,
-        height: `${roundPt(item.drawHeight ?? item.height)}pt`,
-        "font-family": `"${REGULAR_FONT}", "Courier New", monospace`,
-        "font-size": `${roundPt(config.koreanFontSize)}pt`,
-        "font-weight": "400",
-        "text-align": "left",
-      }),
-    }, escapeHtml(item.dialogueText)),
-  ];
+    }, escapeHtml(nameLines.map((line) => line.text).join("\n"))),
+    dialogueLines.map((line) => {
+      const rendered = tag("div", {
+        class: `script-item dialogue-text ${changeClass(changeType)}`,
+        "data-change-type": changeType,
+        "data-element-type": "dialogue",
+        style: style({
+          left: `${roundPt(item.textX)}pt`,
+          top: `${roundPt(dialogueTop)}pt`,
+          width: `${roundPt(item.textWidth)}pt`,
+          height: `${roundPt(line.height)}pt`,
+          "font-family": `"${REGULAR_FONT}", "Courier New", monospace`,
+          "font-size": `${roundPt(config.koreanFontSize)}pt`,
+          "font-weight": "400",
+          "text-align": "left",
+        }),
+      }, escapeHtml(line.text));
+      dialogueTop += line.height;
+      return rendered;
+    }),
+  ].flat();
 }
 
 function fontForElement(element, config) {

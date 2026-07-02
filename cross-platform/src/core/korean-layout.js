@@ -33,12 +33,13 @@ function planKoreanLayout(elements, options = {}) {
     const nextElementMinHeight = block.type === "sceneHeading"
       ? minimumProtectedHeightAfterScene(index + block.itemsConsumed, bodyElements, config, measurer)
       : 0;
-    const height = measurer.measureBlock(block);
+    const measurement = measureKoreanBlock(block, measurer);
+    const height = measurement.height;
     const availableHeight = PAGE.height - KoreanLayout.marginBottom - state.cursorY - spacing;
 
     if (block.type === "action" && height > availableHeight && availableHeight > 0) {
       state.cursorY += spacing;
-      drawSplittableKoreanElement(block, state, measurer);
+      drawSplittableKoreanElement(block, state, measurement.lines);
     } else {
       if (state.cursorY + spacing + height + nextElementMinHeight > PAGE.height - KoreanLayout.marginBottom) {
         beginNewPage(state);
@@ -46,7 +47,7 @@ function planKoreanLayout(elements, options = {}) {
         state.cursorY += spacing;
       }
 
-      drawKoreanBlock(block, state, height);
+      drawKoreanBlock(block, state, measurement);
     }
 
     previousElementType = block.type;
@@ -180,7 +181,7 @@ function minimumProtectedHeightAfterScene(index, elements, config, measurer) {
   }
 
   const nextBlock = processKoreanElement(index, elements, null, config);
-  const nextHeight = measurer.measureBlock(nextBlock);
+  const nextHeight = measureKoreanBlock(nextBlock, measurer).height;
   const maxContentHeight = PAGE.height - KoreanLayout.marginTop - KoreanLayout.marginBottom;
   const minimumHeight = nextBlock.type === "action" && nextHeight > maxContentHeight
     ? (config.koreanFontSize ?? 11.0) * 2.4
@@ -189,11 +190,15 @@ function minimumProtectedHeightAfterScene(index, elements, config, measurer) {
   return KoreanLayout.paragraphSpacing + minimumHeight;
 }
 
-function drawKoreanBlock(block, state, height) {
+function drawKoreanBlock(block, state, measurement) {
+  const height = measurement.height;
   const drawHeight = height + RENDER_SAFETY_SLACK;
   currentPage(state).items.push({
     ...block,
     kind: block.type === "dialogue" ? "dialogueBlock" : "block",
+    lines: measurement.lines,
+    nameLines: measurement.nameLines,
+    dialogueLines: measurement.dialogueLines,
     top: state.cursorY,
     height,
     drawHeight,
@@ -201,9 +206,7 @@ function drawKoreanBlock(block, state, height) {
   state.cursorY += height;
 }
 
-function drawSplittableKoreanElement(block, state, measurer) {
-  const lines = measurer.wrapLines(block);
-
+function drawSplittableKoreanElement(block, state, lines) {
   for (const line of lines) {
     const lineHeight = line.height + KoreanLayout.lineSpacing;
 
@@ -221,6 +224,37 @@ function drawSplittableKoreanElement(block, state, measurer) {
     });
     state.cursorY += lineHeight;
   }
+}
+
+function measureKoreanBlock(block, measurer) {
+  if (block.type === "dialogue") {
+    const nameLines = measurer.wrapLines({
+      ...block,
+      text: block.nameText,
+      type: "character",
+      width: block.nameWidth,
+    });
+    const dialogueLines = measurer.wrapLines({
+      ...block,
+      text: block.dialogueText,
+      width: block.textWidth,
+    });
+    return {
+      dialogueLines,
+      height: Math.max(sumLineHeights(nameLines), sumLineHeights(dialogueLines)),
+      nameLines,
+    };
+  }
+
+  const lines = measurer.wrapLines(block);
+  return {
+    height: sumLineHeights(lines),
+    lines,
+  };
+}
+
+function sumLineHeights(lines) {
+  return lines.reduce((sum, line) => sum + line.height, 0);
 }
 
 function createApproximateKoreanTextMeasurer(config = createDefaultConfig({ formatType: "korean" })) {

@@ -230,7 +230,7 @@ function textOptionsForItem(item, align) {
 }
 
 function shouldWrapItem(item) {
-  return item.className.includes("korean-element") || item.className.includes("dialogue-text");
+  return false;
 }
 
 function parseRenderedCenteredHtml(html) {
