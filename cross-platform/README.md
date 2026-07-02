@@ -61,6 +61,8 @@ npm run prepare:windows-fidelity-kit
 Then copy `build/windows-fidelity-kit` to Windows and run `.\verify-kit.ps1` in PowerShell.
 The kit includes `manifest.json`; the PowerShell script checks SHA-256 and byte
 size for the sample, reference PDF, Windows zip, and verifier before exporting.
+It needs Poppler on Windows; Node.js is optional because the script falls back to
+a PowerShell-native raster comparison when Node.js is not installed.
 The script also writes `windows-fidelity-result.json` so the PASS/FAIL result can
 be sent back with the generated `candidate.pdf` and `report/report.txt`.
 After receiving a returned Windows kit directory, verify the result on macOS with:

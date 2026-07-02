@@ -80,6 +80,17 @@ test("PowerShell verifier exports the sample and compares the candidate", () => 
   assert.match(script, /PASS Windows packaged PDF fidelity/);
 });
 
+test("PowerShell verifier can compare PDFs without Node.js", () => {
+  const script = verifyKitScriptContent();
+
+  assert.doesNotMatch(script, /Node\.js is required/);
+  assert.match(script, /function Test-PdfFidelity/);
+  assert.match(script, /function Get-PdfPageCount/);
+  assert.match(script, /function Invoke-NodePdfVerifier/);
+  assert.match(script, /function Invoke-PowerShellPdfVerifier/);
+  assert.match(script, /PASS pdf fidelity check/);
+});
+
 async function writeFile(filePath, content) {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   await fs.writeFile(filePath, content);

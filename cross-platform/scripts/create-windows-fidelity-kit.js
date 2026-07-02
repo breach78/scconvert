@@ -119,22 +119,52 @@ function Write-ResultFile {
   $Result | ConvertTo-Json | Set-Content -Path $ResultPath -Encoding UTF8
 }
 
-try {
-  if ($PopplerBin) {
-    $env:PATH = "$PopplerBin;$env:PATH"
+function Find-RequiredCommand {
+  param(
+    [string]$Name,
+    [string]$InstallHint
+  )
+
+  $Command = Get-Command $Name -ErrorAction SilentlyContinue
+  if (-not $Command) {
+    throw $InstallHint
   }
 
-  if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-    throw "Node.js is required to run verify-pdf-fidelity.js."
+  return $Command.Source
+}
+
+function Get-PdfPageCount {
+  param(
+    [string]$PdfInfo,
+    [string]$PdfPath
+  )
+
+  $Output = & $PdfInfo $PdfPath
+  if ($LASTEXITCODE -ne 0) {
+    throw "pdfinfo failed for $PdfPath with exit code $LASTEXITCODE."
   }
 
-  if (-not (Get-Command pdftoppm -ErrorAction SilentlyContinue)) {
-    throw "Poppler is required. Install it with: choco install poppler -y"
+  foreach ($Line in $Output) {
+    if ($Line -match "^Pages:\s+(\d+)") {
+      return [int]$Matches[1]
+    }
   }
 
-  if (-not (Get-Command pdfinfo -ErrorAction SilentlyContinue)) {
-    throw "Poppler pdfinfo is required. Install it with: choco install poppler -y"
+  throw "Could not read page count: $PdfPath"
+}
+
+function Invoke-RasterizePdf {
+  param(
+    [string]$PdfToPpm,
+    [string]$PdfPath,
+    [string]$OutputPrefix
+  )
+
+  & $PdfToPpm "-r" "144" $PdfPath $OutputPrefix
+  if ($LASTEXITCODE -ne 0) {
+    throw "pdftoppm failed for $PdfPath with exit code $LASTEXITCODE."
   }
+}
 
 function Test-ManifestFiles {
   $ManifestPath = Join-Path $Root "manifest.json"
@@ -163,6 +193,115 @@ function Test-ManifestFiles {
   }
 }
 
+function Write-Report {
+  param(
+    [string]$Report,
+    [System.Collections.Generic.List[string]]$Lines
+  )
+
+  New-Item -ItemType Directory -Path $Report -Force | Out-Null
+  $Lines | Set-Content -Path (Join-Path $Report "report.txt") -Encoding UTF8
+}
+
+function Test-PdfFidelity {
+  param(
+    [string]$Reference,
+    [string]$Candidate,
+    [string]$Report,
+    [string]$PdfInfo,
+    [string]$PdfToPpm
+  )
+
+  Remove-Item -Path $Report -Recurse -Force -ErrorAction SilentlyContinue
+  $ReferenceDir = Join-Path $Report "reference"
+  $CandidateDir = Join-Path $Report "candidate"
+  New-Item -ItemType Directory -Path $ReferenceDir -Force | Out-Null
+  New-Item -ItemType Directory -Path $CandidateDir -Force | Out-Null
+
+  $ReferencePages = Get-PdfPageCount $PdfInfo $Reference
+  $CandidatePages = Get-PdfPageCount $PdfInfo $Candidate
+  $Lines = [System.Collections.Generic.List[string]]::new()
+  $Lines.Add("reference=$Reference")
+  $Lines.Add("candidate=$Candidate")
+  $Lines.Add("dpi=144")
+  $Lines.Add("reference_pages=$ReferencePages")
+  $Lines.Add("candidate_pages=$CandidatePages")
+
+  if ($ReferencePages -ne $CandidatePages) {
+    $Lines.Add("FAIL page count differs: reference=$ReferencePages candidate=$CandidatePages")
+    Write-Report $Report $Lines
+    throw "PDF page count differs"
+  }
+
+  Invoke-RasterizePdf $PdfToPpm $Reference (Join-Path $ReferenceDir "page")
+  Invoke-RasterizePdf $PdfToPpm $Candidate (Join-Path $CandidateDir "page")
+
+  $ReferenceRasterPages = @(Get-ChildItem -Path $ReferenceDir -Filter "page-*.ppm" | Sort-Object Name)
+  if ($ReferenceRasterPages.Count -ne $ReferencePages) {
+    $Lines.Add("FAIL rasterized page count differs from pdfinfo: pdfinfo=$ReferencePages rendered=$($ReferenceRasterPages.Count)")
+    Write-Report $Report $Lines
+    throw "Rasterized page count differs from pdfinfo"
+  }
+
+  $Ok = $true
+  foreach ($ReferencePage in $ReferenceRasterPages) {
+    $CandidatePage = Join-Path $CandidateDir $ReferencePage.Name
+    if (-not (Test-Path $CandidatePage)) {
+      $Lines.Add("FAIL missing candidate raster page: $($ReferencePage.Name)")
+      $Ok = $false
+      continue
+    }
+
+    $ReferenceHash = (Get-FileHash -Algorithm SHA256 -Path $ReferencePage.FullName).Hash
+    $CandidateHash = (Get-FileHash -Algorithm SHA256 -Path $CandidatePage).Hash
+    if ($ReferenceHash -eq $CandidateHash) {
+      $Lines.Add("PASS $($ReferencePage.Name)")
+    } else {
+      $Lines.Add("FAIL pixel mismatch: $($ReferencePage.Name)")
+      $Ok = $false
+    }
+  }
+
+  $Lines.Add($(if ($Ok) { "PASS pdf fidelity check" } else { "FAIL pdf fidelity check" }))
+  Write-Report $Report $Lines
+  if (-not $Ok) {
+    throw "PDF fidelity check failed. See $(Join-Path $Report "report.txt")"
+  }
+}
+
+function Invoke-NodePdfVerifier {
+  param(
+    [string]$Reference,
+    [string]$Candidate,
+    [string]$Report,
+    [string]$Verifier
+  )
+
+  node $Verifier $Reference $Candidate $Report
+  if ($LASTEXITCODE -ne 0) {
+    throw "PDF fidelity verification failed with exit code $LASTEXITCODE."
+  }
+}
+
+function Invoke-PowerShellPdfVerifier {
+  param(
+    [string]$Reference,
+    [string]$Candidate,
+    [string]$Report,
+    [string]$PdfInfo,
+    [string]$PdfToPpm
+  )
+
+  Test-PdfFidelity $Reference $Candidate $Report $PdfInfo $PdfToPpm
+}
+
+try {
+  if ($PopplerBin) {
+    $env:PATH = "$PopplerBin;$env:PATH"
+  }
+
+  $PdfToPpm = Find-RequiredCommand "pdftoppm" "Poppler is required. Install it with: choco install poppler -y"
+  $PdfInfo = Find-RequiredCommand "pdfinfo" "Poppler pdfinfo is required. Install it with: choco install poppler -y"
   Test-ManifestFiles
 
   if (-not $AppPath) {
@@ -192,9 +331,10 @@ function Test-ManifestFiles {
     throw "Scenario Converter export failed with exit code $LASTEXITCODE."
   }
 
-  node $Verifier $Reference $Candidate $Report
-  if ($LASTEXITCODE -ne 0) {
-    throw "PDF fidelity verification failed with exit code $LASTEXITCODE."
+  if (Get-Command node -ErrorAction SilentlyContinue) {
+    Invoke-NodePdfVerifier $Reference $Candidate $Report $Verifier
+  } else {
+    Invoke-PowerShellPdfVerifier $Reference $Candidate $Report $PdfInfo $PdfToPpm
   }
 
   Write-ResultFile "PASS" "Windows packaged PDF fidelity matched"
@@ -217,8 +357,9 @@ This kit verifies that the Windows packaged app renders the sample screenplay
 with the same pixels as the macOS packaged reference PDF.
 
 Requirements on Windows:
-- Node.js
 - Poppler command-line tools: choco install poppler -y
+- Node.js is optional. If it is unavailable, verify-kit.ps1 uses a PowerShell
+  raster comparison fallback.
 
 Run in PowerShell from this directory:
 
