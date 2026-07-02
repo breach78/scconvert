@@ -28,6 +28,7 @@ test("accepts a returned Windows fidelity result with PASS report", async () => 
     "reference_pages=14",
     "candidate_pages=14",
     "PASS page-01.ppm",
+    "PASS extracted text",
     "PASS pdf fidelity check",
   ].join("\n"));
 
@@ -36,6 +37,31 @@ test("accepts a returned Windows fidelity result with PASS report", async () => 
 
     assert.equal(result.status, "PASS");
     assert.equal(result.report.includes("PASS pdf fidelity check"), true);
+  } finally {
+    await fs.rm(resultDir, { recursive: true, force: true });
+  }
+});
+
+test("rejects a returned Windows fidelity result without extracted text PASS", async () => {
+  const resultDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-win-result-"));
+
+  await writeFile(
+    path.join(resultDir, "windows-fidelity-result.json"),
+    JSON.stringify({ status: "PASS", message: "matched" })
+  );
+  await writeFile(path.join(resultDir, "candidate.pdf"), "pdf");
+  await writeFile(path.join(resultDir, "report", "report.txt"), [
+    "reference_pages=14",
+    "candidate_pages=14",
+    "PASS page-01.ppm",
+    "PASS pdf fidelity check",
+  ].join("\n"));
+
+  try {
+    await assert.rejects(
+      () => verifyWindowsResult({ resultDir }),
+      /Windows fidelity report does not include PASS extracted text/
+    );
   } finally {
     await fs.rm(resultDir, { recursive: true, force: true });
   }

@@ -21,6 +21,10 @@ async function verifyWindowsResult(options = {}) {
     throw new Error("Windows fidelity report does not include PASS pdf fidelity check");
   }
 
+  if (!report.includes("PASS extracted text")) {
+    throw new Error("Windows fidelity report does not include PASS extracted text");
+  }
+
   await requireFile(candidatePath, "Returned Windows candidate PDF is missing");
 
   return {
