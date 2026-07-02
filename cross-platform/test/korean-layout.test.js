@@ -142,6 +142,19 @@ test("balances Korean wrapped lines when only one trailing word remains", () => 
       "만들어.",
     ]
   );
+  assert.deepEqual(
+    balanceTrailingSingleWordLine(
+      [
+        "젊은 농부들이 옳거니 듯 하나둘 남쪽으로",
+        "뛴다.",
+      ],
+      { shouldBalance: () => false }
+    ),
+    [
+      "젊은 농부들이 옳거니 듯 하나둘 남쪽으로",
+      "뛴다.",
+    ]
+  );
 });
 
 test("splits long Korean action lines across pages", () => {

@@ -1,4 +1,4 @@
-function balanceTrailingSingleWordLine(lines) {
+function balanceTrailingSingleWordLine(lines, options = {}) {
   if (lines.length < 2) {
     return lines;
   }
@@ -9,6 +9,10 @@ function balanceTrailingSingleWordLine(lines) {
 
   const movedWord = previousWords[previousWords.length - 1];
   if (lastWords.length !== 1 || previousWords.length < 2 || [...movedWord].length < 2) {
+    return balanced;
+  }
+
+  if (options.shouldBalance && !options.shouldBalance(balanced[balanced.length - 2], movedWord, balanced[balanced.length - 1])) {
     return balanced;
   }
 

@@ -165,15 +165,16 @@ function createDomKoreanTextMeasurer(config) {
       const lines = [];
       let line = "";
 
-      for (const word of words) {
+      for (let index = 0; index < words.length; index += 1) {
+        const word = words[index];
         const candidate = line.length > 0 ? `${line} ${word}` : word;
         if (line.length === 0 || measureKoreanTextWidth(context, candidate, block, config) < wrapWidth) {
           line = candidate;
           continue;
         }
 
-        const splitWord = config.koreanCharacterAlignment === "right"
-          ? splitKoreanWordForRemainingWidth(context, line, word, block, config, wrapWidth)
+        const splitWord = config.koreanCharacterAlignment === "right" && shouldSplitKoreanWordAfterLine(line)
+          ? splitKoreanWordForRemainingWidth(context, line, word, words.slice(index + 1), block, config, wrapWidth)
           : null;
         if (splitWord) {
           lines.push(`${line} ${splitWord.head}`);
@@ -190,14 +191,21 @@ function createDomKoreanTextMeasurer(config) {
       }
 
       const height = lineHeightForKoreanBlock(block, config, lineHeightCache);
-      return balanceTrailingSingleWordLine(lines.length > 0 ? lines : [""]).flatMap((value) =>
+      const wrappedLines = lines.length === 2
+        ? balanceTrailingSingleWordLine(lines)
+        : (lines.length > 0 ? lines : [""]);
+      return wrappedLines.flatMap((value) =>
         splitLongKoreanLineIfNeeded(context, value, block, config, wrapWidth, height)
       );
     },
   };
 }
 
-function splitKoreanWordForRemainingWidth(context, line, word, block, config, width) {
+function shouldSplitKoreanWordAfterLine(line) {
+  return !/[.!?]$/.test(String(line).trim());
+}
+
+function splitKoreanWordForRemainingWidth(context, line, word, remainingWords, block, config, width) {
   if (!/^[가-힣]+$/.test(word) || [...word].length < 3) {
     return null;
   }
@@ -222,10 +230,36 @@ function splitKoreanWordForRemainingWidth(context, line, word, block, config, wi
     return null;
   }
 
-  return {
+  const split = {
     head: characters.slice(0, bestLength).join(""),
     tail: characters.slice(bestLength).join(""),
   };
+
+  const noSplitLineCount = countKoreanWrappedWordLines(context, [word, ...remainingWords], block, config, width);
+  const splitLineCount = countKoreanWrappedWordLines(context, [split.tail, ...remainingWords], block, config, width);
+  if (splitLineCount >= noSplitLineCount) {
+    return null;
+  }
+
+  return split;
+}
+
+function countKoreanWrappedWordLines(context, words, block, config, width) {
+  let count = 0;
+  let line = "";
+
+  for (const word of words.filter(Boolean)) {
+    const candidate = line.length > 0 ? `${line} ${word}` : word;
+    if (line.length === 0 || measureKoreanTextWidth(context, candidate, block, config) < width) {
+      line = candidate;
+      continue;
+    }
+
+    count += 1;
+    line = word;
+  }
+
+  return count + (line.length > 0 ? 1 : 0);
 }
 
 function wrapKoreanCharacters(context, text, block, config, width) {

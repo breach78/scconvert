@@ -29,7 +29,7 @@ function planKoreanLayout(elements, options = {}) {
   while (index < bodyElements.length) {
     const sceneNumber = sceneNumberForElement(index, bodyElements, state);
     const block = processKoreanElement(index, bodyElements, sceneNumber, config);
-    const spacing = spacingBefore(block.type, previousElementType, state.cursorY);
+    const spacing = spacingBefore(block.type, previousElementType, state.cursorY, config);
     const nextElementMinHeight = block.type === "sceneHeading"
       ? minimumProtectedHeightAfterScene(index + block.itemsConsumed, bodyElements, config, measurer)
       : 0;
@@ -162,7 +162,7 @@ function characterNameGeometry(config) {
   };
 }
 
-function spacingBefore(currentType, previousElementType, cursorY) {
+function spacingBefore(currentType, previousElementType, cursorY, config) {
   if (isFirstLineOfPage(cursorY)) {
     return 0;
   }
@@ -170,7 +170,9 @@ function spacingBefore(currentType, previousElementType, cursorY) {
     return KoreanLayout.paragraphSpacing * 2.5;
   }
   if (previousElementType === "dialogue" && currentType === "dialogue") {
-    return KoreanLayout.lineSpacing;
+    return config.koreanCharacterAlignment === "left"
+      ? KoreanLayout.lineSpacing * 2.0
+      : KoreanLayout.lineSpacing;
   }
   return KoreanLayout.paragraphSpacing;
 }
