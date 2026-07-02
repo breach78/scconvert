@@ -22,6 +22,15 @@ Do not tune visible output by eye. Use the fidelity script.
 ## Fixture
 
 - `fixtures/gildong-10.1.5-final.md` is the current long-form sample from the user.
+- To verify an external pasted sample against the committed fixture, run:
+
+```bash
+npm run verify:goal-sample -- --sample /path/to/pasted-text-1.txt
+```
+
+This compares the parsed screenplay elements for both output formats, so
+parser-ignored raw differences such as trailing line spaces do not invalidate
+the fixture.
 
 ## Fidelity Check
 

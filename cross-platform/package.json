@@ -18,6 +18,7 @@
     "restore:ci-fonts": "node scripts/restore-fonts-from-env.js",
     "start": "electron .",
     "test": "node --test",
+    "verify:goal-sample": "node scripts/verify-goal-sample.js",
     "verify:packaged": "node scripts/verify-packaged-export.js",
     "verify:pdf": "node scripts/verify-pdf-fidelity.js",
     "verify:windows-fidelity": "node scripts/verify-windows-fidelity.js",
