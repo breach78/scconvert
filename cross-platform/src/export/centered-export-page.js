@@ -13,6 +13,11 @@ const BOLD_FONT = "SansMonoCJKFinalDraft-Bold";
 const SWIFT_WRAP_WIDTH_ADJUSTMENT = 0.05;
 const SWIFT_KOREAN_FONT_ASCENT_DESCENT_RATIO = 16.280120849609375 / 11.0;
 const KOREAN_COMPRESSED_NAME_SHORT_LINE_SLACK = 35.0;
+const SWIFT_NAME_EXPANSION_EFFECT_LEFT = 0.875;
+const SWIFT_NAME_EXPANSION_EFFECT_LEFT_MILD = 0.903;
+const SWIFT_NAME_EXPANSION_EFFECT_LEFT_WIDE = 0.832;
+const SWIFT_NAME_EXPANSION_EFFECT_RIGHT = 0.925;
+const SWIFT_NAME_EXPANSION_EFFECT_RIGHT_WIDE = 0.917;
 
 window.scconvertExport = {
   async renderCenteredDocument({ comparisonMode, oldSource, showChangedScenesOnly, source, config, fontSources }) {
@@ -154,12 +159,16 @@ function createDomKoreanTextMeasurer(config) {
       const lineHeight = lineHeightForKoreanBlock(block, config, lineHeightCache);
       if (block.type === "dialogue") {
         const lines = wrapKoreanCharacters(context, block.dialogueText, block, config, adjustedWrapWidth(block.textWidth));
-        const dialogueHeight = swiftTextBlockHeight(lines.length, lineHeight);
+        const dialogueTopOffset = koreanDialogueTopOffset(context, block, config, lineHeight);
+        const dialogueHeight = dialogueTopOffset + swiftTextBlockHeight(lines.length, lineHeight);
         const nameHeight = koreanDialogueNameHeight(context, block, config, lineHeight);
         return Math.max(dialogueHeight, nameHeight);
       }
       const lines = wrapKoreanCharacters(context, block.text ?? "", block, config, adjustedWrapWidth(block.width));
       return swiftTextBlockHeight(lines.length, lineHeight);
+    },
+    measureText(block, text) {
+      return measureKoreanTextWidth(context, text, block, config);
     },
     wrapLines(block) {
       const text = block.text ?? "";
@@ -173,6 +182,7 @@ function createDomKoreanTextMeasurer(config) {
       if (block.isDialogueName) {
         return [{
           text,
+          dialogueTopOffset: koreanDialogueTopOffset(context, block, config, height),
           height: koreanDialogueNameHeight(context, block, config, height),
         }];
       }
@@ -180,12 +190,23 @@ function createDomKoreanTextMeasurer(config) {
       for (let index = 0; index < tokens.length; index += 1) {
         const token = tokens[index];
         const candidate = appendKoreanToken(line, token);
-        if (line.length === 0 || measureKoreanTextWidth(context, candidate, block, config) < wrapWidth) {
+        if (line.length > 0 && block.type === "dialogue" && token.forceBreakAfter) {
+          lines.push(candidate);
+          line = "";
+          continue;
+        }
+        if (line.length === 0 || fitsKoreanWrapLine(context, candidate, block, config, wrapWidth, token)) {
           line = candidate;
+          if (block.type === "dialogue" && token.forceBreakAfter) {
+            lines.push(line);
+            line = "";
+          }
           continue;
         }
 
-        const splitWord = config.koreanCharacterAlignment === "right" && shouldSplitKoreanWordAfterLine(line)
+        const splitWord = block.type !== "dialogue" &&
+          config.koreanCharacterAlignment === "right" &&
+          shouldSplitKoreanWordAfterLine(line)
           ? splitKoreanWordForRemainingWidth(context, line, token, tokens.slice(index + 1), block, config, wrapWidth)
           : null;
         if (splitWord) {
@@ -212,6 +233,10 @@ function createDomKoreanTextMeasurer(config) {
   };
 }
 
+function fitsKoreanWrapLine(context, candidate, block, config, wrapWidth, token) {
+  return measureKoreanTextWidth(context, candidate, block, config) < wrapWidth;
+}
+
 function tokenizeKoreanWrapText(text) {
   return String(text)
     .split(/(\s+)/)
@@ -230,6 +255,7 @@ function tokenizeKoreanWrapText(text) {
       }
       for (const segment of splitKoreanSoftBreakWord(part)) {
         tokens.push({
+          forceBreakAfter: Boolean(segment.forceBreakAfter),
           separator: tokens.length === 0 ? separator : segment.separator,
           text: segment.text,
         });
@@ -253,7 +279,7 @@ function splitKoreanSoftBreakWord(word) {
     return [{ separator: " ", text: word }];
   }
   return [
-    { separator: " ", text: punctuationMatch[1] },
+    { forceBreakAfter: true, separator: " ", text: punctuationMatch[1] },
     { separator: "", text: punctuationMatch[2] },
   ];
 }
@@ -274,6 +300,43 @@ function koreanDialogueNameHeight(context, block, config, lineHeight) {
   const usesCompressedNameHeight = measuredWidth > width &&
     occupiedLineWidth < koreanWidth("action") - KOREAN_COMPRESSED_NAME_SHORT_LINE_SLACK;
   return lineHeight + (usesCompressedNameHeight ? KoreanLayout.lineSpacing : 0);
+}
+
+function koreanDialogueTopOffset(context, block, config, lineHeight) {
+  const text = block.nameText ?? block.text ?? "";
+  const width = block.nameWidth ?? block.width ?? 0;
+  const rawWidth = measureKoreanTextWidth(context, text, { ...block, type: "character" }, config);
+  const compressedWidth = swiftCompressedNameWidth(block.nameAlign, rawWidth, width);
+  const relativeDialogueStart = (block.textX ?? KoreanLayout.dialogueIndent) - (block.nameX ?? block.x ?? 20.0);
+  return compressedWidth > relativeDialogueStart
+    ? (lineHeight + KoreanLayout.lineSpacing) * 2.0
+    : 0;
+}
+
+function swiftCompressedNameWidth(align, rawWidth, targetWidth) {
+  if (rawWidth <= targetWidth) {
+    return rawWidth;
+  }
+  const expansionEffect = swiftNameExpansionEffect(align, rawWidth, targetWidth);
+  return rawWidth + ((targetWidth - rawWidth) * expansionEffect);
+}
+
+function swiftNameExpansionEffect(align, rawWidth, targetWidth) {
+  const excessWidth = rawWidth - targetWidth;
+  if (align === "right") {
+    if (excessWidth < 2.0) {
+      return 1.0;
+    }
+    return excessWidth >= 15.0
+      ? SWIFT_NAME_EXPANSION_EFFECT_RIGHT_WIDE
+      : SWIFT_NAME_EXPANSION_EFFECT_RIGHT;
+  }
+  if (excessWidth >= 30.0) {
+    return SWIFT_NAME_EXPANSION_EFFECT_LEFT_WIDE;
+  }
+  return excessWidth < 15.0
+    ? SWIFT_NAME_EXPANSION_EFFECT_LEFT_MILD
+    : SWIFT_NAME_EXPANSION_EFFECT_LEFT;
 }
 
 function swiftKoreanSplitLineHeight(config) {

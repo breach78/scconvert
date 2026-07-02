@@ -9,6 +9,7 @@ const {
 const RENDER_SAFETY_SLACK = 2.0;
 const DIALOGUE_SAFETY_MARGIN = 20.0;
 const CHARACTER_DIALOGUE_GAP = 8.0;
+const PAGE_BREAK_REBALANCE_WIDTH_TOLERANCE = 0.0;
 
 function planKoreanLayout(elements, options = {}) {
   const config = createDefaultConfig(options.config);
@@ -39,7 +40,7 @@ function planKoreanLayout(elements, options = {}) {
 
     if (block.type === "action" && height > availableHeight && availableHeight > 0) {
       state.cursorY += spacing;
-      drawSplittableKoreanElement(block, state, measurement.lines);
+      drawSplittableKoreanElement(block, state, measurement.lines, measurer);
     } else {
       if (state.cursorY + spacing + height + nextElementMinHeight > PAGE.height - KoreanLayout.marginBottom) {
         beginNewPage(state);
@@ -206,11 +207,12 @@ function drawKoreanBlock(block, state, measurement) {
   state.cursorY += height;
 }
 
-function drawSplittableKoreanElement(block, state, lines) {
-  for (const line of lines) {
+function drawSplittableKoreanElement(block, state, lines, measurer) {
+  for (let line of lines) {
     const lineHeight = line.splitHeight ?? line.height;
 
     if (state.cursorY + lineHeight > PAGE.height - KoreanLayout.marginBottom) {
+      line = rebalanceKoreanPageBreakLine(block, state, line, measurer);
       beginNewPage(state);
     }
 
@@ -224,6 +226,51 @@ function drawSplittableKoreanElement(block, state, lines) {
     });
     state.cursorY += lineHeight;
   }
+}
+
+function rebalanceKoreanPageBreakLine(block, state, line, measurer) {
+  if (block.type !== "action" || typeof measurer.measureText !== "function") {
+    return line;
+  }
+
+  const page = currentPage(state);
+  const previous = page.items[page.items.length - 1];
+  if (!previous || previous.kind !== "line" || previous.type !== "action" || !line.text) {
+    return line;
+  }
+
+  const source = String(line.text).trimStart();
+  if (!/^[가-힣]/.test(source)) {
+    return line;
+  }
+
+  const separator = previous.text.endsWith(" ") ? "" : " ";
+  let best = null;
+  for (let length = 1; length < source.length; length += 1) {
+    const head = source.slice(0, length);
+    const tail = source.slice(length).trimStart();
+    if (!/^[가-힣]/.test(tail)) {
+      continue;
+    }
+    const candidate = `${previous.text}${separator}${head}`;
+    if (measurer.measureText(block, candidate) >= block.width + PAGE_BREAK_REBALANCE_WIDTH_TOLERANCE) {
+      break;
+    }
+    best = {
+      head,
+      text: tail,
+    };
+  }
+
+  if (!best || best.text.length === 0) {
+    return line;
+  }
+
+  previous.text = `${previous.text}${separator}${best.head}`;
+  return {
+    ...line,
+    text: best.text,
+  };
 }
 
 function measureKoreanBlock(block, measurer, config = createDefaultConfig({ formatType: "korean" })) {
@@ -242,6 +289,7 @@ function measureKoreanBlock(block, measurer, config = createDefaultConfig({ form
     }));
     return {
       dialogueLines,
+      dialogueTopOffset: nameLines[0]?.dialogueTopOffset ?? 0,
       height: measurer.measureBlock(block),
       nameLines,
     };
@@ -279,6 +327,9 @@ function createApproximateKoreanTextMeasurer(config = createDefaultConfig({ form
         );
       }
       return this.wrapLines(block).length * lineHeight;
+    },
+    measureText(block, text) {
+      return String(text).length * characterWidth;
     },
     wrapLines(block) {
       const width = block.width ?? koreanWidth(block.type);

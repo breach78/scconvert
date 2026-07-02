@@ -98,9 +98,9 @@ test("maps Korean PDF CJK compatibility text without changing centered output", 
   assert.equal(
     pdfTextForItem({
       className: "script-item korean-element element-centered",
-      text: "天下之所可畏者 唯民而已",
+      text: "天下之所可畏者 唯民而已 / 學生 大逆罪人 徐良甲 / 後金",
     }),
-    "天下之所可畏者 唯⺠⽽已"
+    "天下之所可畏者 唯⺠⽽已 / 學⽣ ⼤逆罪⼈ 徐良甲 / 後⾦"
   );
   assert.equal(
     pdfTextForItem({

@@ -90,7 +90,10 @@ function drawItem(document, item) {
 
 function pdfTextForItem(item) {
   if (item.className.includes("korean-element")) {
-    return item.text.replaceAll("唯民而已", "唯⺠⽽已");
+    return item.text
+      .replaceAll("唯民而已", "唯⺠⽽已")
+      .replaceAll("學生 大逆罪人", "學⽣ ⼤逆罪⼈")
+      .replaceAll("後金", "後⾦");
   }
   return item.text;
 }

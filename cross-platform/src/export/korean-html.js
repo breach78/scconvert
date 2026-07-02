@@ -195,7 +195,7 @@ function renderDialogueBlock(item, config) {
   const nameLines = item.nameLines ?? [{ text: item.nameText, height: item.height }];
   const dialogueLines = item.dialogueLines ?? [{ text: item.dialogueText, height: item.height }];
   const nameHeight = nameLines.reduce((sum, line) => sum + line.height, 0);
-  let dialogueTop = item.top;
+  let dialogueTop = item.top + (item.dialogueTopOffset ?? 0);
 
   return [
     tag("div", {
