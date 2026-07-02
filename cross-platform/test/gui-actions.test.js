@@ -7,6 +7,7 @@ const {
   defaultPdfName,
   ensurePdfExtension,
   openMarkdownFile,
+  renderPreviewPdfFromSource,
   savePdfFromSource,
 } = require("../src/gui-actions");
 
@@ -60,6 +61,7 @@ test("saves editor source through the PDF exporter", async () => {
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-gui-test-"));
   const outputPath = path.join(tmpDir, "output");
   const calls = [];
+  let writtenSettings = null;
 
   try {
     const result = await savePdfFromSource({
@@ -72,22 +74,69 @@ test("saves editor source through the PDF exporter", async () => {
       async exporter(BrowserWindow, command) {
         calls.push({ BrowserWindow, command });
         assert.equal(await fs.readFile(command.inputPath, "utf8"), "# 길동\n");
+        writtenSettings = JSON.parse(await fs.readFile(command.settingsPath, "utf8"));
         await fs.writeFile(command.outputPath, "pdf");
         return { backend: "test", outputPath: command.outputPath };
       },
       now: new Date("2026-07-02T03:04:00"),
       ownerWindow: {},
       source: "# 길동\n",
+      format: "korean",
+      settings: {
+        formatType: "korean",
+        koreanFontSize: 11.5,
+        koreanCharacterAlignment: "left",
+      },
     });
 
     assert.equal(result.canceled, false);
     assert.equal(result.backend, "test");
     assert.equal(result.outputPath, `${outputPath}.pdf`);
     assert.equal(calls.length, 1);
-    assert.equal(calls[0].command.format, "centered");
+    assert.equal(calls[0].command.format, "korean");
+    assert.ok(calls[0].command.settingsPath);
+    assert.deepEqual(writtenSettings, {
+      formatType: "korean",
+      koreanFontSize: 11.5,
+      koreanCharacterAlignment: "left",
+    });
     assert.equal(await fs.readFile(`${outputPath}.pdf`, "utf8"), "pdf");
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("renders a preview PDF with selected format and settings", async () => {
+  const calls = [];
+
+  const result = await renderPreviewPdfFromSource({
+    BrowserWindow: function BrowserWindowStub() {},
+    async exporter(BrowserWindow, command) {
+      calls.push({ BrowserWindow, command });
+      assert.equal(await fs.readFile(command.inputPath, "utf8"), "# 길동\n");
+      await fs.writeFile(command.outputPath, "pdf");
+      return { backend: "test", outputPath: command.outputPath };
+    },
+    source: "# 길동\n",
+    format: "centered",
+    settings: {
+      centeredFontSize: 12.5,
+      centeredShowRightSceneNumber: true,
+    },
+  });
+
+  try {
+    assert.equal(result.backend, "test");
+    assert.match(result.fileUrl, /^file:\/\//);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].command.format, "centered");
+    assert.ok(calls[0].command.settingsPath);
+    assert.deepEqual(JSON.parse(await fs.readFile(calls[0].command.settingsPath, "utf8")), {
+      centeredFontSize: 12.5,
+      centeredShowRightSceneNumber: true,
+    });
+  } finally {
+    await fs.rm(result.previewDir, { recursive: true, force: true });
   }
 });
 

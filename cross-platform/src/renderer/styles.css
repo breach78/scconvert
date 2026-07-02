@@ -18,24 +18,30 @@ body,
 }
 
 button,
+input,
 textarea {
   font: inherit;
 }
 
+button {
+  cursor: default;
+}
+
 .app-shell {
   display: grid;
-  grid-template-columns: minmax(420px, 1fr) minmax(520px, 1.1fr);
+  grid-template-columns: minmax(430px, 0.95fr) minmax(520px, 1.1fr);
   overflow: hidden;
 }
 
-.editor-pane,
+.left-panel,
 .preview-pane {
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
-.editor-pane {
+.left-panel {
   border-right: 1px solid #cfd4dc;
   background: #f7f8fa;
 }
@@ -44,8 +50,50 @@ textarea {
   background: #e3e6eb;
 }
 
-.toolbar {
-  height: 56px;
+.tab-strip {
+  display: flex;
+  gap: 4px;
+  padding: 10px 12px 0;
+  border-bottom: 1px solid #d4d8df;
+  background: #f4f5f7;
+}
+
+.tab-button {
+  min-width: 96px;
+  min-height: 34px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  padding: 0 14px;
+  background: transparent;
+  color: #535b66;
+}
+
+.tab-button.is-active {
+  border-color: #d4d8df;
+  background: #fff;
+  color: #14171a;
+  font-weight: 600;
+}
+
+.tab-panel {
+  display: none;
+  flex: 1;
+  min-height: 0;
+}
+
+.tab-panel.is-active {
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-panel {
+  background: #fff;
+}
+
+.panel-header,
+.preview-toolbar {
+  min-height: 56px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -53,6 +101,25 @@ textarea {
   padding: 10px 16px;
   border-bottom: 1px solid #d4d8df;
   background: #f9fafb;
+}
+
+.editor-title,
+.preview-toolbar strong {
+  font-size: 15px;
+}
+
+.editor-controls,
+.preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.control-label,
+.editor-label,
+.alignment-control > span {
+  color: #555f6d;
+  font-size: 13px;
 }
 
 .segmented-control {
@@ -69,16 +136,10 @@ textarea {
   border: 0;
   border-radius: 5px;
   padding: 0 12px;
-  cursor: default;
-}
-
-.segment:disabled,
-.primary-button:disabled,
-.secondary-button:disabled {
-  opacity: 0.55;
 }
 
 .segment {
+  min-width: 58px;
   background: transparent;
   color: #4c5563;
 }
@@ -99,14 +160,50 @@ textarea {
   color: #242933;
 }
 
+.primary-button:disabled,
+.secondary-button:disabled,
+.segment:disabled {
+  opacity: 0.55;
+}
+
+.checkbox-label,
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #28303a;
+  font-size: 13px;
+}
+
+.editor-layout {
+  flex: 1;
+  min-height: 0;
+  padding: 14px;
+}
+
+.compare-editors {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.editor-card {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .editor {
   flex: 1;
   width: 100%;
   min-height: 0;
   resize: none;
-  border: 0;
+  border: 1px solid #ccd2dc;
+  border-radius: 4px;
   outline: none;
-  padding: 18px;
+  padding: 12px;
   background: #fff;
   color: #14171a;
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -114,19 +211,124 @@ textarea {
   line-height: 1.55;
 }
 
-.preview-surface {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 28px;
+.editor:focus {
+  border-color: #1473e6;
+  box-shadow: 0 0 0 2px rgb(20 115 230 / 12%);
 }
 
-.page-placeholder {
-  width: 595px;
-  height: 842px;
-  margin: 0 auto;
+.settings-panel {
+  gap: 18px;
+  overflow: auto;
+  padding: 16px;
   background: #fff;
-  box-shadow: 0 1px 5px rgb(0 0 0 / 18%);
+}
+
+.settings-group {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid #d4d8df;
+  border-radius: 6px;
+  padding: 12px;
+  background: #fff;
+}
+
+.settings-group legend {
+  padding: 0 4px;
+  color: #202124;
+  font-weight: 600;
+}
+
+.format-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.setting-row,
+.switch-row,
+.alignment-control {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 34px;
+}
+
+.switch-row {
+  grid-template-columns: minmax(140px, 1fr) auto;
+}
+
+.setting-row + .setting-row,
+.setting-row + .switch-row,
+.switch-row + .switch-row,
+.switch-row + .alignment-control {
+  margin-top: 8px;
+}
+
+.setting-row input[type="number"] {
+  width: 72px;
+  min-height: 28px;
+  border: 1px solid #c5cad3;
+  border-radius: 4px;
+  padding: 0 6px;
+  text-align: right;
+}
+
+.numeric-output {
+  min-width: 64px;
+  color: #606a78;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.readonly-group {
+  color: #626c79;
+  font-size: 12px;
+}
+
+.info-list {
+  margin: 0;
+}
+
+.info-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 3px 0;
+}
+
+.info-list dt,
+.info-list dd {
+  margin: 0;
+}
+
+.preview-surface {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.preview-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #d9dde4;
+}
+
+.preview-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #5d6673;
+  background: #e3e6eb;
+  z-index: 1;
+}
+
+.preview-loading.is-hidden {
+  display: none;
 }
 
 .status-bar {
@@ -143,4 +345,8 @@ textarea {
 
 .status-bar.is-error {
   color: #b42318;
+}
+
+.is-hidden {
+  display: none !important;
 }

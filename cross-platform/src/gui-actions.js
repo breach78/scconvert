@@ -1,6 +1,7 @@
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const { exportPdfWithElectron } = require("./export/electron-pdf");
 
 async function openMarkdownFile({ dialog, ownerWindow }) {
@@ -29,8 +30,10 @@ async function savePdfFromSource({
   BrowserWindow,
   dialog,
   exporter = exportPdfWithElectron,
+  format = "centered",
   now = new Date(),
   ownerWindow,
+  settings = {},
   source,
 }) {
   if (typeof source !== "string" || source.trim().length === 0) {
@@ -49,16 +52,15 @@ async function savePdfFromSource({
 
   const outputPath = ensurePdfExtension(result.filePath);
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-gui-"));
-  const inputPath = path.join(tempDir, "source.md");
 
   try {
-    await fs.writeFile(inputPath, source, "utf8");
+    const { inputPath, settingsPath } = await writeExportInputs(tempDir, source, settings);
     const exportResult = await exporter(BrowserWindow, {
       mode: "exportPdf",
       inputPath,
       outputPath,
-      format: "centered",
-      settingsPath: null,
+      format,
+      settingsPath,
     });
 
     return {
@@ -69,6 +71,46 @@ async function savePdfFromSource({
   } finally {
     await fs.rm(tempDir, { recursive: true, force: true });
   }
+}
+
+async function renderPreviewPdfFromSource({
+  BrowserWindow,
+  exporter = exportPdfWithElectron,
+  format = "centered",
+  settings = {},
+  source,
+}) {
+  if (typeof source !== "string" || source.trim().length === 0) {
+    throw new Error("미리보기할 원고가 없습니다.");
+  }
+
+  const previewDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-preview-"));
+  const outputPath = path.join(previewDir, "preview.pdf");
+  const { inputPath, settingsPath } = await writeExportInputs(previewDir, source, settings);
+  const exportResult = await exporter(BrowserWindow, {
+    mode: "exportPdf",
+    inputPath,
+    outputPath,
+    format,
+    settingsPath,
+  });
+
+  return {
+    backend: exportResult.backend,
+    fileUrl: pathToFileURL(outputPath).href,
+    outputPath,
+    previewDir,
+  };
+}
+
+async function writeExportInputs(tempDir, source, settings) {
+  const inputPath = path.join(tempDir, "source.md");
+  const settingsPath = path.join(tempDir, "settings.json");
+
+  await fs.writeFile(inputPath, source, "utf8");
+  await fs.writeFile(settingsPath, `${JSON.stringify(settings ?? {}, null, 2)}\n`, "utf8");
+
+  return { inputPath, settingsPath };
 }
 
 function defaultPdfName(source, now = new Date()) {
@@ -116,5 +158,6 @@ module.exports = {
   defaultPdfName,
   ensurePdfExtension,
   openMarkdownFile,
+  renderPreviewPdfFromSource,
   savePdfFromSource,
 };

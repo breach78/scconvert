@@ -1,11 +1,17 @@
 const path = require("node:path");
+const fs = require("node:fs/promises");
 const { app, BrowserWindow, dialog, ipcMain } = require("electron");
 const { parseExportArgs } = require("./export/cli");
 const { exportPdfWithElectron } = require("./export/electron-pdf");
-const { openMarkdownFile, savePdfFromSource } = require("./gui-actions");
+const {
+  openMarkdownFile,
+  renderPreviewPdfFromSource,
+  savePdfFromSource,
+} = require("./gui-actions");
 
 let startupCommand;
 let ipcHandlersRegistered = false;
+let previousPreviewDir = null;
 try {
   startupCommand = parseExportArgs(process.argv);
 } catch (error) {
@@ -46,9 +52,26 @@ function registerIpcHandlers() {
   ipcMain.handle("scconvert:save-pdf", (event, payload = {}) => savePdfFromSource({
     BrowserWindow,
     dialog,
+    format: payload.format,
     ownerWindow: BrowserWindow.fromWebContents(event.sender),
+    settings: payload.settings,
     source: payload.source,
   }));
+
+  ipcMain.handle("scconvert:preview-pdf", async (event, payload = {}) => {
+    const result = await renderPreviewPdfFromSource({
+      BrowserWindow,
+      format: payload.format,
+      settings: payload.settings,
+      source: payload.source,
+    });
+    const stalePreviewDir = previousPreviewDir;
+    previousPreviewDir = result.previewDir;
+    if (stalePreviewDir) {
+      fs.rm(stalePreviewDir, { recursive: true, force: true }).catch(() => {});
+    }
+    return result;
+  });
 }
 
 app.whenReady().then(async () => {

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self' file:"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Scenario Converter</title>
@@ -12,24 +12,147 @@
   </head>
   <body>
     <main class="app-shell">
-      <section class="editor-pane" aria-label="원고 편집">
-        <div class="toolbar">
-          <div class="segmented-control" role="group" aria-label="입력 모드">
-            <button class="segment is-active" type="button">단일</button>
-            <button class="segment" type="button">비교</button>
+      <section class="left-panel" aria-label="편집 및 설정">
+        <nav class="tab-strip" aria-label="작업 탭">
+          <button class="tab-button is-active" type="button" data-tab="editor">Editor</button>
+          <button class="tab-button" type="button" data-tab="settings">Settings</button>
+        </nav>
+
+        <section class="tab-panel editor-panel is-active" data-panel="editor" aria-label="원고 편집">
+          <div class="panel-header">
+            <strong class="editor-title">마크다운 편집기</strong>
+            <div class="editor-controls">
+              <span class="control-label">입력 모드</span>
+              <div class="segmented-control" role="group" aria-label="입력 모드">
+                <button class="segment is-active" type="button" data-input-mode="single">단일</button>
+                <button class="segment" type="button" data-input-mode="compare">비교</button>
+              </div>
+              <label class="checkbox-label changed-scenes-control is-hidden">
+                <input class="changed-scenes-only" type="checkbox" />
+                <span>수정 씬만</span>
+              </label>
+            </div>
           </div>
-          <button class="secondary-button open-button" type="button">열기</button>
-        </div>
-        <textarea class="editor" spellcheck="false" aria-label="원고"></textarea>
+
+          <div class="single-editor editor-layout">
+            <label class="editor-card">
+              <span class="editor-label">원고</span>
+              <textarea class="editor latest-editor" spellcheck="false" aria-label="원고"></textarea>
+            </label>
+          </div>
+
+          <div class="compare-editors editor-layout is-hidden">
+            <label class="editor-card">
+              <span class="editor-label">구버전</span>
+              <textarea class="editor old-editor" spellcheck="false" aria-label="구버전"></textarea>
+            </label>
+            <label class="editor-card">
+              <span class="editor-label">신버전</span>
+              <textarea class="editor compare-latest-editor" spellcheck="false" aria-label="신버전"></textarea>
+            </label>
+          </div>
+        </section>
+
+        <section class="tab-panel settings-panel" data-panel="settings" aria-label="설정">
+          <fieldset class="settings-group">
+            <legend>시나리오 포맷</legend>
+            <div class="segmented-control format-selector" role="group" aria-label="포맷 선택">
+              <button class="segment is-active" type="button" data-format="centered">중앙정렬식</button>
+              <button class="segment" type="button" data-format="korean">한국식</button>
+            </div>
+          </fieldset>
+
+          <section class="format-settings centered-settings" data-format-panel="centered">
+            <fieldset class="settings-group">
+              <legend>폰트 &amp; 스타일</legend>
+              <label class="setting-row">
+                <span>폰트 크기</span>
+                <output class="numeric-output" data-output="centeredFontSize">12.0 pt</output>
+                <input type="number" min="8" max="24" step="0.5" data-setting="centeredFontSize" />
+              </label>
+              <label class="switch-row">
+                <span>씬 헤딩 볼드</span>
+                <input type="checkbox" data-setting="centeredIsSceneHeadingBold" />
+              </label>
+              <label class="switch-row">
+                <span>캐릭터 볼드</span>
+                <input type="checkbox" data-setting="centeredIsCharacterBold" />
+              </label>
+              <label class="switch-row">
+                <span>트랜지션 볼드</span>
+                <input type="checkbox" data-setting="centeredIsTransitionBold" />
+              </label>
+              <label class="switch-row">
+                <span>오른쪽 씬 번호 표시</span>
+                <input type="checkbox" data-setting="centeredShowRightSceneNumber" />
+              </label>
+            </fieldset>
+
+            <fieldset class="settings-group readonly-group">
+              <legend>레이아웃 정보 (읽기 전용)</legend>
+              <dl class="info-list">
+                <div><dt>상단 여백:</dt><dd>72.0 pt</dd></div>
+                <div><dt>하단 여백:</dt><dd>72.0 pt</dd></div>
+                <div><dt>문단 간격:</dt><dd class="centered-paragraph-spacing">18.5 pt</dd></div>
+                <div><dt>캐릭터 Left:</dt><dd>252.0 pt</dd></div>
+                <div><dt>대사 Left:</dt><dd>180.0 pt</dd></div>
+              </dl>
+            </fieldset>
+          </section>
+
+          <section class="format-settings korean-settings is-hidden" data-format-panel="korean">
+            <fieldset class="settings-group">
+              <legend>폰트 &amp; 스타일</legend>
+              <label class="setting-row">
+                <span>폰트 크기</span>
+                <output class="numeric-output" data-output="koreanFontSize">11.0 pt</output>
+                <input type="number" min="8" max="24" step="0.5" data-setting="koreanFontSize" />
+              </label>
+              <label class="switch-row">
+                <span>씬 헤딩 볼드</span>
+                <input type="checkbox" data-setting="koreanIsSceneBold" />
+              </label>
+              <label class="switch-row">
+                <span>캐릭터 볼드</span>
+                <input type="checkbox" data-setting="koreanIsCharacterBold" />
+              </label>
+              <label class="switch-row">
+                <span>트랜지션 볼드</span>
+                <input type="checkbox" data-setting="koreanIsTransitionBold" />
+              </label>
+              <div class="alignment-control">
+                <span>캐릭터 이름 정렬</span>
+                <div class="segmented-control" role="group" aria-label="캐릭터 이름 정렬">
+                  <button class="segment is-active" type="button" data-alignment="right">오른쪽</button>
+                  <button class="segment" type="button" data-alignment="left">왼쪽</button>
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset class="settings-group readonly-group">
+              <legend>레이아웃 정보 (읽기 전용)</legend>
+              <dl class="info-list">
+                <div><dt>상단 여백:</dt><dd>99.2 pt</dd></div>
+                <div><dt>하단 여백:</dt><dd>85.0 pt</dd></div>
+                <div><dt>문단 간격:</dt><dd>13.0 pt</dd></div>
+                <div><dt>대사 들여쓰기:</dt><dd>168.8 pt</dd></div>
+              </dl>
+            </fieldset>
+          </section>
+        </section>
       </section>
 
       <section class="preview-pane" aria-label="PDF 미리보기">
-        <div class="toolbar">
+        <div class="preview-toolbar">
           <strong>미리보기</strong>
-          <button class="primary-button save-button" type="button">PDF 저장</button>
+          <div class="preview-actions">
+            <button class="secondary-button open-button" type="button">열기</button>
+            <button class="primary-button save-button" type="button">PDF 저장</button>
+          </div>
         </div>
         <div class="preview-surface">
-          <div class="page-placeholder" aria-hidden="true"></div>
+          <div class="preview-loading" role="status">PDF 생성 중...</div>
+          <iframe class="preview-frame" title="PDF 미리보기"></iframe>
         </div>
         <div class="status-bar" role="status" aria-live="polite">준비됨</div>
       </section>

@@ -1,0 +1,32 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const test = require("node:test");
+
+const rendererDir = path.join(__dirname, "..", "src", "renderer");
+
+test("renderer exposes the Swift app editor, comparison, preview, and settings surfaces", async () => {
+  const [html, script] = await Promise.all([
+    fs.readFile(path.join(rendererDir, "index.html"), "utf8"),
+    fs.readFile(path.join(rendererDir, "app.js"), "utf8"),
+  ]);
+
+  assert.match(html, /Editor/);
+  assert.match(html, /Settings/);
+  assert.match(html, /단일/);
+  assert.match(html, /비교/);
+  assert.match(html, /수정 씬만/);
+  assert.match(html, /구버전/);
+  assert.match(html, /신버전/);
+  assert.match(html, /시나리오 포맷/);
+  assert.match(html, /중앙정렬식/);
+  assert.match(html, /한국식/);
+  assert.match(html, /트랜지션 볼드/);
+  assert.match(html, /캐릭터 이름 정렬/);
+  assert.match(html, /PDF 저장/);
+  assert.match(html, /preview-frame/);
+
+  assert.match(script, /여기는 노트 영역/);
+  assert.match(script, /centeredShowRightSceneNumber/);
+  assert.match(script, /koreanCharacterAlignment/);
+});
