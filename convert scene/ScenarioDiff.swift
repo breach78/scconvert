@@ -1,18 +1,20 @@
 import Foundation
 
 enum ScenarioDiff {
+    private static let minimumSceneSimilarity = 0.30
+
     static func renderElements(old oldElements: [ScriptElement], new newElements: [ScriptElement]) -> [ScriptElement] {
         let newCoverElements = newElements.filter { isCoverElement($0.type) }
-        let oldBodyElements = oldElements.filter { !isCoverElement($0.type) }
-        let newBodyElements = newElements.filter { !isCoverElement($0.type) }
+        let oldScenes = sceneGroups(from: oldElements.filter { !isCoverElement($0.type) })
+        let newScenes = sceneGroups(from: newElements.filter { !isCoverElement($0.type) })
 
-        return newCoverElements + diffBody(old: oldBodyElements, new: newBodyElements)
+        return newCoverElements + diffScenes(old: oldScenes, new: newScenes)
     }
 
     static func renderChangedScenesOnly(old oldElements: [ScriptElement], new newElements: [ScriptElement]) -> [ScriptElement] {
         let oldScenes = sceneGroups(from: oldElements.filter { !isCoverElement($0.type) })
         let newScenes = sceneGroups(from: newElements.filter { !isCoverElement($0.type) })
-        return changedSceneGroups(old: oldScenes, new: newScenes).flatMap { $0.highlightedElements }
+        return changedSceneElements(old: oldScenes, new: newScenes)
     }
 
     private struct SceneGroup {
@@ -25,11 +27,178 @@ enum ScenarioDiff {
                 .joined(separator: "\n")
         }
 
-        var highlightedElements: [ScriptElement] {
+        var headingText: String {
+            elements.first { $0.type == .sceneHeading }?.text ?? ""
+        }
+
+        var bodyText: String {
+            elements
+                .filter { $0.type != .sceneHeading }
+                .map { $0.text }
+                .joined(separator: "\n")
+        }
+
+        var characterNames: Set<String> {
+            Set(
+                elements
+                    .filter { $0.type == .character }
+                    .map { normalizedText($0.text) }
+                    .filter { !$0.isEmpty }
+            )
+        }
+
+        var elementTypes: [ElementType] {
+            elements.map { $0.type }
+        }
+
+        func elementsWithChangeType(_ changeType: ScriptChangeType) -> [ScriptElement] {
             elements.map { element in
-                element.withChangeType(.sceneChanged, sceneNumberOverride: element.type == .sceneHeading ? number : nil)
+                element.withChangeType(
+                    changeType,
+                    sceneNumberOverride: sceneNumberOverride(for: element)
+                )
             }
         }
+
+        func sceneNumberOverride(for element: ScriptElement) -> Int? {
+            element.type == .sceneHeading && number > 0 ? number : nil
+        }
+    }
+
+    private enum SceneEdit {
+        case unchanged(SceneGroup)
+        case modified(old: SceneGroup, new: SceneGroup)
+        case deleted(SceneGroup)
+        case added(SceneGroup)
+    }
+
+    private enum SceneChoice {
+        case none
+        case match
+        case delete
+        case insert
+    }
+
+    private struct SceneScoreCell {
+        var score: Double
+        var choice: SceneChoice
+    }
+
+    private static func diffScenes(old: [SceneGroup], new: [SceneGroup]) -> [ScriptElement] {
+        alignedSceneEdits(old: old, new: new).flatMap { edit in
+            switch edit {
+            case .unchanged(let scene):
+                return scene.elementsWithChangeType(.unchanged)
+            case .modified(let oldScene, let newScene):
+                return diffMatchedScene(old: oldScene, new: newScene)
+            case .deleted(let scene):
+                return scene.elementsWithChangeType(.deleted)
+            case .added(let scene):
+                return scene.elementsWithChangeType(.added)
+            }
+        }
+    }
+
+    private static func changedSceneElements(old: [SceneGroup], new: [SceneGroup]) -> [ScriptElement] {
+        alignedSceneEdits(old: old, new: new).flatMap { edit in
+            switch edit {
+            case .unchanged:
+                return [] as [ScriptElement]
+            case .modified(_, let newScene):
+                return newScene.elementsWithChangeType(.sceneChanged)
+            case .deleted(let scene):
+                return scene.elementsWithChangeType(.sceneChanged)
+            case .added(let scene):
+                return scene.elementsWithChangeType(.sceneChanged)
+            }
+        }
+    }
+
+    private static func diffMatchedScene(old oldScene: SceneGroup, new newScene: SceneGroup) -> [ScriptElement] {
+        diffBody(old: oldScene.elements, new: newScene.elements).map { element in
+            element.withChangeType(
+                element.changeType,
+                textRuns: element.textRuns,
+                sceneNumberOverride: element.type == .sceneHeading ? newScene.number : nil
+            )
+        }
+    }
+
+    private static func alignedSceneEdits(old: [SceneGroup], new: [SceneGroup]) -> [SceneEdit] {
+        let oldCount = old.count
+        let newCount = new.count
+        var table = Array(
+            repeating: Array(
+                repeating: SceneScoreCell(score: 0, choice: .none),
+                count: newCount + 1
+            ),
+            count: oldCount + 1
+        )
+
+        if oldCount > 0 {
+            for oldIndex in stride(from: oldCount - 1, through: 0, by: -1) {
+                table[oldIndex][newCount] = SceneScoreCell(score: 0, choice: .delete)
+            }
+        }
+
+        if newCount > 0 {
+            for newIndex in stride(from: newCount - 1, through: 0, by: -1) {
+                table[oldCount][newIndex] = SceneScoreCell(score: 0, choice: .insert)
+            }
+        }
+
+        if oldCount > 0 && newCount > 0 {
+            for oldIndex in stride(from: oldCount - 1, through: 0, by: -1) {
+                for newIndex in stride(from: newCount - 1, through: 0, by: -1) {
+                    let similarity = sceneSimilarity(old[oldIndex], new[newIndex])
+                    let canMatch = similarity >= minimumSceneSimilarity
+                    let matchScore = canMatch ? table[oldIndex + 1][newIndex + 1].score + similarity : -Double.infinity
+                    let deleteScore = table[oldIndex + 1][newIndex].score
+                    let insertScore = table[oldIndex][newIndex + 1].score
+
+                    if matchScore >= deleteScore && matchScore >= insertScore {
+                        table[oldIndex][newIndex] = SceneScoreCell(score: matchScore, choice: .match)
+                    } else if deleteScore >= insertScore {
+                        table[oldIndex][newIndex] = SceneScoreCell(score: deleteScore, choice: .delete)
+                    } else {
+                        table[oldIndex][newIndex] = SceneScoreCell(score: insertScore, choice: .insert)
+                    }
+                }
+            }
+        }
+
+        var edits: [SceneEdit] = []
+        var oldIndex = 0
+        var newIndex = 0
+
+        while oldIndex < oldCount || newIndex < newCount {
+            switch table[oldIndex][newIndex].choice {
+            case .match:
+                if old[oldIndex].signature == new[newIndex].signature {
+                    edits.append(.unchanged(new[newIndex]))
+                } else {
+                    edits.append(.modified(old: old[oldIndex], new: new[newIndex]))
+                }
+                oldIndex += 1
+                newIndex += 1
+            case .delete:
+                edits.append(.deleted(old[oldIndex]))
+                oldIndex += 1
+            case .insert:
+                edits.append(.added(new[newIndex]))
+                newIndex += 1
+            case .none:
+                if oldIndex < oldCount {
+                    edits.append(.deleted(old[oldIndex]))
+                    oldIndex += 1
+                } else if newIndex < newCount {
+                    edits.append(.added(new[newIndex]))
+                    newIndex += 1
+                }
+            }
+        }
+
+        return edits
     }
 
     private static func diffBody(old: [ScriptElement], new: [ScriptElement]) -> [ScriptElement] {
@@ -110,7 +279,7 @@ enum ScenarioDiff {
                 }
                 currentNumber += 1
                 currentElements = [element]
-            } else if !currentElements.isEmpty {
+            } else {
                 currentElements.append(element)
             }
         }
@@ -120,90 +289,6 @@ enum ScenarioDiff {
         }
 
         return groups
-    }
-
-    private static func changedSceneGroups(old: [SceneGroup], new: [SceneGroup]) -> [SceneGroup] {
-        let oldCount = old.count
-        let newCount = new.count
-        var table = Array(
-            repeating: Array(repeating: 0, count: newCount + 1),
-            count: oldCount + 1
-        )
-
-        if oldCount > 0 && newCount > 0 {
-            for oldIndex in stride(from: oldCount - 1, through: 0, by: -1) {
-                for newIndex in stride(from: newCount - 1, through: 0, by: -1) {
-                    if old[oldIndex].signature == new[newIndex].signature {
-                        table[oldIndex][newIndex] = table[oldIndex + 1][newIndex + 1] + 1
-                    } else {
-                        table[oldIndex][newIndex] = max(
-                            table[oldIndex + 1][newIndex],
-                            table[oldIndex][newIndex + 1]
-                        )
-                    }
-                }
-            }
-        }
-
-        var result: [SceneGroup] = []
-        var oldIndex = 0
-        var newIndex = 0
-
-        while oldIndex < oldCount || newIndex < newCount {
-            if oldIndex < oldCount,
-               newIndex < newCount,
-               old[oldIndex].signature == new[newIndex].signature {
-                oldIndex += 1
-                newIndex += 1
-                continue
-            }
-
-            var deletedScenes: [SceneGroup] = []
-            var addedScenes: [SceneGroup] = []
-
-            while oldIndex < oldCount || newIndex < newCount {
-                if oldIndex < oldCount,
-                   newIndex < newCount,
-                   old[oldIndex].signature == new[newIndex].signature {
-                    break
-                }
-
-                if oldIndex < oldCount,
-                   (newIndex == newCount || table[oldIndex + 1][newIndex] >= table[oldIndex][newIndex + 1]) {
-                    deletedScenes.append(old[oldIndex])
-                    oldIndex += 1
-                    continue
-                }
-
-                if newIndex < newCount {
-                    addedScenes.append(new[newIndex])
-                    newIndex += 1
-                }
-            }
-
-            result.append(contentsOf: changedScenes(deleted: deletedScenes, added: addedScenes))
-        }
-
-        return result
-    }
-
-    private static func changedScenes(deleted: [SceneGroup], added: [SceneGroup]) -> [SceneGroup] {
-        var result: [SceneGroup] = []
-        let pairCount = min(deleted.count, added.count)
-
-        if pairCount > 0 {
-            result.append(contentsOf: added.prefix(pairCount))
-        }
-
-        if deleted.count > pairCount {
-            result.append(contentsOf: deleted.dropFirst(pairCount))
-        }
-
-        if added.count > pairCount {
-            result.append(contentsOf: added.dropFirst(pairCount))
-        }
-
-        return result.sorted { $0.number < $1.number }
     }
 
     private static func interleavedChanges(deleted: [ScriptElement], added: [ScriptElement]) -> [ScriptElement] {
@@ -440,6 +525,146 @@ enum ScenarioDiff {
         }
 
         return merged
+    }
+
+    private static func sceneSimilarity(_ lhs: SceneGroup, _ rhs: SceneGroup) -> Double {
+        if lhs.signature == rhs.signature {
+            return 1.0
+        }
+
+        var weightedScore = 0.0
+        var totalWeight = 0.0
+
+        addWeightedScore(
+            textSimilarity(lhs.headingText, rhs.headingText),
+            weight: 0.34,
+            isAvailable: !lhs.headingText.isEmpty || !rhs.headingText.isEmpty,
+            weightedScore: &weightedScore,
+            totalWeight: &totalWeight
+        )
+        addWeightedScore(
+            textSimilarity(lhs.bodyText, rhs.bodyText),
+            weight: 0.44,
+            isAvailable: !lhs.bodyText.isEmpty || !rhs.bodyText.isEmpty,
+            weightedScore: &weightedScore,
+            totalWeight: &totalWeight
+        )
+        addWeightedScore(
+            setSimilarity(lhs.characterNames, rhs.characterNames),
+            weight: 0.12,
+            isAvailable: !lhs.characterNames.isEmpty || !rhs.characterNames.isEmpty,
+            weightedScore: &weightedScore,
+            totalWeight: &totalWeight
+        )
+        addWeightedScore(
+            elementTypeSimilarity(lhs.elementTypes, rhs.elementTypes),
+            weight: 0.10,
+            isAvailable: !lhs.elementTypes.isEmpty || !rhs.elementTypes.isEmpty,
+            weightedScore: &weightedScore,
+            totalWeight: &totalWeight
+        )
+
+        guard totalWeight > 0 else { return 0 }
+        return weightedScore / totalWeight
+    }
+
+    private static func addWeightedScore(
+        _ score: Double,
+        weight: Double,
+        isAvailable: Bool,
+        weightedScore: inout Double,
+        totalWeight: inout Double
+    ) {
+        guard isAvailable else { return }
+        weightedScore += score * weight
+        totalWeight += weight
+    }
+
+    private static func textSimilarity(_ lhs: String, _ rhs: String) -> Double {
+        let leftText = comparableText(lhs)
+        let rightText = comparableText(rhs)
+
+        if leftText.isEmpty && rightText.isEmpty { return 1.0 }
+        if leftText.isEmpty || rightText.isEmpty { return 0.0 }
+        if leftText == rightText { return 1.0 }
+
+        return countedDiceSimilarity(
+            left: ngramCounts(for: leftText),
+            right: ngramCounts(for: rightText)
+        )
+    }
+
+    private static func comparableText(_ text: String) -> String {
+        let folded = text.folding(
+            options: [.caseInsensitive, .widthInsensitive, .diacriticInsensitive],
+            locale: Locale(identifier: "ko_KR")
+        )
+        let allowedCharacters = CharacterSet.letters.union(.decimalDigits)
+        let scalars = folded.unicodeScalars.filter { allowedCharacters.contains($0) }
+        return String(String.UnicodeScalarView(scalars))
+    }
+
+    private static func ngramCounts(for text: String) -> [String: Int] {
+        let characters = Array(text)
+        guard !characters.isEmpty else { return [:] }
+        guard characters.count > 1 else { return [text: 1] }
+
+        var counts: [String: Int] = [:]
+        for index in 0..<(characters.count - 1) {
+            let ngram = String(characters[index]) + String(characters[index + 1])
+            counts[ngram, default: 0] += 1
+        }
+        return counts
+    }
+
+    private static func countedDiceSimilarity(left: [String: Int], right: [String: Int]) -> Double {
+        let leftTotal = left.values.reduce(0, +)
+        let rightTotal = right.values.reduce(0, +)
+        guard leftTotal > 0 || rightTotal > 0 else { return 1.0 }
+        guard leftTotal > 0 && rightTotal > 0 else { return 0.0 }
+
+        let sharedCount = left.reduce(0) { result, item in
+            result + min(item.value, right[item.key, default: 0])
+        }
+        return Double(sharedCount * 2) / Double(leftTotal + rightTotal)
+    }
+
+    private static func setSimilarity(_ lhs: Set<String>, _ rhs: Set<String>) -> Double {
+        if lhs.isEmpty && rhs.isEmpty { return 1.0 }
+        if lhs.isEmpty || rhs.isEmpty { return 0.0 }
+
+        let sharedCount = lhs.intersection(rhs).count
+        return Double(sharedCount * 2) / Double(lhs.count + rhs.count)
+    }
+
+    private static func elementTypeSimilarity(_ lhs: [ElementType], _ rhs: [ElementType]) -> Double {
+        if lhs.isEmpty && rhs.isEmpty { return 1.0 }
+        if lhs.isEmpty || rhs.isEmpty { return 0.0 }
+
+        let matchCount = elementTypeLCSLength(lhs, rhs)
+        return Double(matchCount) / Double(max(lhs.count, rhs.count))
+    }
+
+    private static func elementTypeLCSLength(_ lhs: [ElementType], _ rhs: [ElementType]) -> Int {
+        var table = Array(
+            repeating: Array(repeating: 0, count: rhs.count + 1),
+            count: lhs.count + 1
+        )
+
+        for leftIndex in stride(from: lhs.count - 1, through: 0, by: -1) {
+            for rightIndex in stride(from: rhs.count - 1, through: 0, by: -1) {
+                if lhs[leftIndex] == rhs[rightIndex] {
+                    table[leftIndex][rightIndex] = table[leftIndex + 1][rightIndex + 1] + 1
+                } else {
+                    table[leftIndex][rightIndex] = max(
+                        table[leftIndex + 1][rightIndex],
+                        table[leftIndex][rightIndex + 1]
+                    )
+                }
+            }
+        }
+
+        return table[0][0]
     }
 
     private static func isSameElement(_ lhs: ScriptElement, _ rhs: ScriptElement) -> Bool {
