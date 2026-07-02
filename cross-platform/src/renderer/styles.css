@@ -72,6 +72,12 @@ textarea {
   cursor: default;
 }
 
+.segment:disabled,
+.primary-button:disabled,
+.secondary-button:disabled {
+  opacity: 0.55;
+}
+
 .segment {
   background: transparent;
   color: #4c5563;
@@ -121,4 +127,20 @@ textarea {
   margin: 0 auto;
   background: #fff;
   box-shadow: 0 1px 5px rgb(0 0 0 / 18%);
+}
+
+.status-bar {
+  min-height: 32px;
+  padding: 7px 16px;
+  border-top: 1px solid #d4d8df;
+  background: #f9fafb;
+  color: #4c5563;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-bar.is-error {
+  color: #b42318;
 }

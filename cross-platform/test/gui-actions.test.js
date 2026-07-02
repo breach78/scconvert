@@ -1,0 +1,110 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const test = require("node:test");
+const {
+  defaultPdfName,
+  ensurePdfExtension,
+  openMarkdownFile,
+  savePdfFromSource,
+} = require("../src/gui-actions");
+
+test("builds a default PDF name from the title and draft headings", () => {
+  const name = defaultPdfName(
+    "# 길동\n## 10.1.5 (final)\n### 2026.6.21~\n",
+    new Date("2026-07-02T03:04:00")
+  );
+
+  assert.equal(name, "길동 10.1.5 (final)_20260702_0304.pdf");
+});
+
+test("sanitizes invalid filename characters in default PDF names", () => {
+  const name = defaultPdfName("# a/b:c\n## d*e?f\n", new Date("2026-07-02T03:04:00"));
+
+  assert.equal(name, "a b c d e f_20260702_0304.pdf");
+});
+
+test("appends a PDF extension when needed", () => {
+  assert.equal(ensurePdfExtension("/tmp/scenario"), "/tmp/scenario.pdf");
+  assert.equal(ensurePdfExtension("/tmp/scenario.PDF"), "/tmp/scenario.PDF");
+});
+
+test("opens a selected markdown file", async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-gui-test-"));
+  const filePath = path.join(tmpDir, "source.md");
+
+  await fs.writeFile(filePath, "# 길동\n", "utf8");
+
+  try {
+    const result = await openMarkdownFile({
+      dialog: {
+        async showOpenDialog() {
+          return { canceled: false, filePaths: [filePath] };
+        },
+      },
+      ownerWindow: {},
+    });
+
+    assert.deepEqual(result, {
+      canceled: false,
+      filePath,
+      source: "# 길동\n",
+    });
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("saves editor source through the PDF exporter", async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-gui-test-"));
+  const outputPath = path.join(tmpDir, "output");
+  const calls = [];
+
+  try {
+    const result = await savePdfFromSource({
+      BrowserWindow: function BrowserWindowStub() {},
+      dialog: {
+        async showSaveDialog() {
+          return { canceled: false, filePath: outputPath };
+        },
+      },
+      async exporter(BrowserWindow, command) {
+        calls.push({ BrowserWindow, command });
+        assert.equal(await fs.readFile(command.inputPath, "utf8"), "# 길동\n");
+        await fs.writeFile(command.outputPath, "pdf");
+        return { backend: "test", outputPath: command.outputPath };
+      },
+      now: new Date("2026-07-02T03:04:00"),
+      ownerWindow: {},
+      source: "# 길동\n",
+    });
+
+    assert.equal(result.canceled, false);
+    assert.equal(result.backend, "test");
+    assert.equal(result.outputPath, `${outputPath}.pdf`);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].command.format, "centered");
+    assert.equal(await fs.readFile(`${outputPath}.pdf`, "utf8"), "pdf");
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("does not export when the save dialog is canceled", async () => {
+  const result = await savePdfFromSource({
+    BrowserWindow: function BrowserWindowStub() {},
+    dialog: {
+      async showSaveDialog() {
+        return { canceled: true };
+      },
+    },
+    async exporter() {
+      throw new Error("Exporter should not be called.");
+    },
+    ownerWindow: {},
+    source: "# 길동\n",
+  });
+
+  assert.deepEqual(result, { canceled: true });
+});
