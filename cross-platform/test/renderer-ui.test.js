@@ -6,9 +6,10 @@ const test = require("node:test");
 const rendererDir = path.join(__dirname, "..", "src", "renderer");
 
 test("renderer exposes the Swift app editor, comparison, preview, and settings surfaces", async () => {
-  const [html, script] = await Promise.all([
+  const [html, script, styles] = await Promise.all([
     fs.readFile(path.join(rendererDir, "index.html"), "utf8"),
     fs.readFile(path.join(rendererDir, "app.js"), "utf8"),
+    fs.readFile(path.join(rendererDir, "styles.css"), "utf8"),
   ]);
 
   assert.match(html, /Editor/);
@@ -29,4 +30,18 @@ test("renderer exposes the Swift app editor, comparison, preview, and settings s
   assert.match(script, /여기는 노트 영역/);
   assert.match(script, /centeredShowRightSceneNumber/);
   assert.match(script, /koreanCharacterAlignment/);
+  assert.ok(
+    script.indexOf("let previewTimer = null;") < script.indexOf("schedulePreview();"),
+    "preview timer must be initialized before startup preview rendering"
+  );
+  assert.match(styles, /\.editor-card\s*\{[\s\S]*flex:\s*1;/);
+});
+
+test("preload exposes save and preview PDF actions to the renderer", async () => {
+  const preload = await fs.readFile(path.join(__dirname, "..", "src", "preload.js"), "utf8");
+
+  assert.match(preload, /previewPdf/);
+  assert.match(preload, /scconvert:preview-pdf/);
+  assert.match(preload, /savePdf/);
+  assert.match(preload, /scconvert:save-pdf/);
 });

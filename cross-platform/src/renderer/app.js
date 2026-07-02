@@ -71,6 +71,8 @@ const state = {
   previewRequest: 0,
 };
 
+let previewTimer = null;
+
 const elements = {
   tabButtons: Array.from(document.querySelectorAll(".tab-button")),
   tabPanels: Array.from(document.querySelectorAll(".tab-panel")),
@@ -274,15 +276,20 @@ async function savePdf() {
   });
 }
 
-let previewTimer = null;
-
 function schedulePreview() {
   window.clearTimeout(previewTimer);
   previewTimer = window.setTimeout(renderPreview, 500);
 }
 
 async function renderPreview() {
-  if (!window.scconvert.previewPdf || state.latestMarkdownText.trim().length === 0) {
+  if (state.latestMarkdownText.trim().length === 0) {
+    elements.previewLoading.classList.add("is-hidden");
+    return;
+  }
+
+  if (!window.scconvert.previewPdf) {
+    elements.previewLoading.classList.add("is-hidden");
+    setStatus("미리보기 기능을 사용할 수 없습니다.", true);
     return;
   }
 

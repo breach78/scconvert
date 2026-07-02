@@ -178,6 +178,7 @@ button {
 .editor-layout {
   flex: 1;
   min-height: 0;
+  display: flex;
   padding: 14px;
 }
 
@@ -188,6 +189,7 @@ button {
 }
 
 .editor-card {
+  flex: 1;
   min-width: 0;
   min-height: 0;
   display: flex;
