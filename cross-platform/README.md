@@ -42,6 +42,15 @@ npm run dist:win
 npm run verify:windows-fidelity -- --reference build/mac-reference/candidate.pdf
 ```
 
+On macOS, prepare a portable Windows verification directory with:
+
+```bash
+npm run dist:win
+npm run prepare:windows-fidelity-kit
+```
+
+Then copy `build/windows-fidelity-kit` to Windows and run `.\verify-kit.ps1` in PowerShell.
+
 The workflow expects private URL secrets for the exact centered PDF fonts:
 
 - `SCONVERT_REGULAR_FONT_URL`

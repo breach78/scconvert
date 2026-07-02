@@ -12,6 +12,7 @@
     "export:sample": "electron . --export-pdf fixtures/gildong-10.1.5-final.md /tmp/scconvert-electron-candidate.pdf --format centered",
     "pack:mac": "npm run prepare:assets && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dir",
     "pack:win": "npm run prepare:assets && electron-builder --win dir --x64",
+    "prepare:windows-fidelity-kit": "node scripts/create-windows-fidelity-kit.js",
     "prepare:assets": "npm run prepare:fonts",
     "prepare:fonts": "node scripts/prepare-fonts.js",
     "restore:ci-fonts": "node scripts/restore-fonts-from-env.js",

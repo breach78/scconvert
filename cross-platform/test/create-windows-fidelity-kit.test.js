@@ -1,0 +1,66 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const test = require("node:test");
+const {
+  createWindowsFidelityKit,
+  kitPaths,
+  verifyKitScriptContent,
+  windowsZipName,
+} = require("../scripts/create-windows-fidelity-kit");
+
+test("builds a Windows fidelity kit from existing reference and zip files", async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-win-kit-"));
+  const sample = path.join(tmpDir, "fixtures", "sample.md");
+  const reference = path.join(tmpDir, "reference.pdf");
+  const windowsZip = path.join(tmpDir, "dist", windowsZipName("0.1.0"));
+  const verifyPdfScript = path.join(tmpDir, "scripts", "verify-pdf-fidelity.js");
+
+  await writeFile(path.join(tmpDir, "package.json"), JSON.stringify({ version: "0.1.0" }));
+  await writeFile(sample, "sample");
+  await writeFile(reference, "reference");
+  await writeFile(windowsZip, "zip");
+  await writeFile(verifyPdfScript, "verifier");
+
+  try {
+    const result = await createWindowsFidelityKit({
+      cwd: tmpDir,
+      referencePdf: reference,
+      sample,
+      windowsZip,
+    });
+
+    assert.equal(await fs.readFile(result.sample, "utf8"), "sample");
+    assert.equal(await fs.readFile(result.referencePdf, "utf8"), "reference");
+    assert.equal(await fs.readFile(result.windowsZip, "utf8"), "zip");
+    assert.equal(await fs.readFile(result.verifyPdfScript, "utf8"), "verifier");
+    assert.match(await fs.readFile(result.verifyKitScript, "utf8"), /Expand-Archive/);
+    assert.match(await fs.readFile(result.readme, "utf8"), /Windows PDF Fidelity Kit/);
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("uses stable kit paths and Windows zip name", () => {
+  const paths = kitPaths({ outputDir: "/tmp/kit", version: "0.1.0" });
+
+  assert.equal(windowsZipName("0.1.0"), "Scenario Converter-0.1.0-win.zip");
+  assert.equal(paths.sample, "/tmp/kit/sample.md");
+  assert.equal(paths.referencePdf, "/tmp/kit/reference.pdf");
+  assert.equal(paths.windowsZip, "/tmp/kit/Scenario Converter-0.1.0-win.zip");
+});
+
+test("PowerShell verifier exports the sample and compares the candidate", () => {
+  const script = verifyKitScriptContent();
+
+  assert.match(script, /--export-pdf/);
+  assert.match(script, /candidate\.pdf/);
+  assert.match(script, /verify-pdf-fidelity\.js/);
+  assert.match(script, /PASS Windows packaged PDF fidelity/);
+});
+
+async function writeFile(filePath, content) {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  await fs.writeFile(filePath, content);
+}
