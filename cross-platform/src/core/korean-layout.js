@@ -43,7 +43,10 @@ function planKoreanLayout(elements, options = {}) {
 
     if (block.type === "action" && height > availableHeight && availableHeight > 0) {
       state.cursorY += spacing;
-      drawSplittableKoreanElement(block, state, measurement.lines, measurer);
+      const splitLines = typeof measurer.wrapSplitLines === "function"
+        ? applyKoreanLineAdvances(measurer.wrapSplitLines(block))
+        : measurement.lines;
+      drawSplittableKoreanElement(block, state, splitLines, measurer);
     } else {
       if (state.cursorY + spacing + height + nextElementMinHeight > PAGE.height - KoreanLayout.marginBottom) {
         beginNewPage(state);

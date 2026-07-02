@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const {
   drawPointForItem,
+  drawingInstructionsForPage,
   effectiveAlign,
   parseRenderedCenteredHtml,
   pdfTextForItem,
@@ -118,8 +119,45 @@ test("uses the Swift compression effect for Korean character description names",
     0.782
   );
   assert.equal(
+    swiftNameExpansionEffect("right", 114.84, 75.8, "영상 이덕형 (60대, 남)"),
+    0.84775
+  );
+  assert.equal(
     swiftNameExpansionEffect("left", 114.84, 55.8, "파발 2 (O.S)"),
     0.832
+  );
+});
+
+test("moves overlapping dialogue text behind the visible Swift-compatible line", () => {
+  const previous = {
+    className: "script-item dialogue-text",
+    text: "previous",
+    top: 100,
+    x: 168.8,
+  };
+  const name = {
+    className: "script-item dialogue-name",
+    text: "name",
+    top: 100,
+    x: 85,
+  };
+  const current = {
+    className: "script-item dialogue-text",
+    text: "current",
+    top: 100,
+    x: 168.8,
+  };
+
+  assert.deepEqual(
+    drawingInstructionsForPage([previous, name, current]).map((instruction) => [
+      instruction.item.text,
+      instruction.invisibleText,
+    ]),
+    [
+      ["name", false],
+      ["current", false],
+      ["previous", true],
+    ]
   );
 });
 

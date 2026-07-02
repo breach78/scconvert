@@ -221,6 +221,42 @@ test("splits long Korean action lines across pages", () => {
   assert.equal(layout.pages[1].items[1].top, KoreanLayout.marginTop + 20.5);
 });
 
+test("uses split-specific Korean action lines when an action crosses a page", () => {
+  const layout = planKoreanLayout(
+    [
+      element("action", "filler"),
+      element("action", "long action"),
+    ],
+    {
+      measurer: {
+        measureBlock(item) {
+          return item.text === "filler" ? 620 : 60;
+        },
+        wrapLines(item) {
+          if (item.text === "filler") {
+            return [{ text: "filler", height: 620 }];
+          }
+          return [
+            { text: "word line 1", height: 20, splitHeight: 20.5 },
+            { text: "word line 2", height: 20, splitHeight: 20.5 },
+            { text: "word line 3", height: 20, splitHeight: 20.5 },
+          ];
+        },
+        wrapSplitLines() {
+          return [
+            { text: "split line 1", height: 20, splitHeight: 20.5 },
+            { text: "split line 2", height: 20, splitHeight: 20.5 },
+            { text: "split line 3", height: 20, splitHeight: 20.5 },
+          ];
+        },
+      },
+    }
+  );
+
+  assert.deepEqual(layout.pages[0].items.map((item) => item.text), ["filler", "split line 1"]);
+  assert.deepEqual(layout.pages[1].items.map((item) => item.text), ["split line 2", "split line 3"]);
+});
+
 test("rebalances Korean action text at page breaks", () => {
   const layout = planKoreanLayout(
     [

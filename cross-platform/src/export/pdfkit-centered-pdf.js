@@ -18,7 +18,7 @@ const SWIFT_NAME_EXPANSION_EFFECT_LEFT_WIDE = 0.832;
 const SWIFT_CHARACTER_DESCRIPTION_NAME_EXPANSION_EFFECT_LEFT = 0.782;
 const SWIFT_NAME_EXPANSION_EFFECT_RIGHT = 0.925;
 const SWIFT_NAME_EXPANSION_EFFECT_RIGHT_WIDE = 0.917;
-const SWIFT_CHARACTER_DESCRIPTION_NAME_EXPANSION_EFFECT_RIGHT = 0.848;
+const SWIFT_CHARACTER_DESCRIPTION_NAME_EXPANSION_EFFECT_RIGHT = 0.84775;
 
 async function writeCenteredPdfFromHtml({
   html,
@@ -43,8 +43,8 @@ async function writeCenteredPdfFromHtml({
 
   for (const page of pages) {
     document.addPage({ margin: 0, size: [PAGE.width, PAGE.height] });
-    for (const item of page.items) {
-      drawItem(document, item);
+    for (const instruction of drawingInstructionsForPage(page.items)) {
+      drawItem(document, instruction.item, instruction.invisibleText);
     }
   }
 
@@ -55,7 +55,52 @@ async function writeCenteredPdfFromHtml({
   });
 }
 
-function drawItem(document, item) {
+function drawingInstructionsForPage(items) {
+  const groups = new Map();
+  items.forEach((item, index) => {
+    if (!isOverlappingDialogueText(item)) {
+      return;
+    }
+    const key = `${roundInstructionPoint(item.top)}:${roundInstructionPoint(item.x)}`;
+    const group = groups.get(key) ?? [];
+    group.push(index);
+    groups.set(key, group);
+  });
+
+  const hiddenIndices = new Set();
+  const hiddenAfter = new Map();
+  for (const group of groups.values()) {
+    if (group.length < 2) {
+      continue;
+    }
+    const visibleIndex = group[group.length - 1];
+    const hidden = group.slice(0, -1);
+    hidden.forEach((index) => hiddenIndices.add(index));
+    hiddenAfter.set(visibleIndex, hidden);
+  }
+
+  const instructions = [];
+  items.forEach((item, index) => {
+    if (hiddenIndices.has(index)) {
+      return;
+    }
+    instructions.push({ item, invisibleText: false });
+    for (const hiddenIndex of hiddenAfter.get(index) ?? []) {
+      instructions.push({ item: items[hiddenIndex], invisibleText: true });
+    }
+  });
+  return instructions;
+}
+
+function isOverlappingDialogueText(item) {
+  return item.className.includes("dialogue-text");
+}
+
+function roundInstructionPoint(value) {
+  return Math.round((value ?? 0) * 1000) / 1000;
+}
+
+function drawItem(document, item, invisibleText = false) {
   const fontName = isBold(item) ? "bold" : "regular";
   document.font(fontName).fontSize(item.fontSize).fillColor("black");
   const text = pdfTextForItem(item);
@@ -81,6 +126,13 @@ function drawItem(document, item) {
 
   if (item.textRuns.length > 0) {
     drawTextRuns(document, item, point);
+    return;
+  }
+
+  if (invisibleText) {
+    document.fillOpacity(0);
+    document.text(text, point.x, point.y, textOptionsForItem(item, align));
+    document.fillOpacity(1);
     return;
   }
 
@@ -459,6 +511,7 @@ function pt(value) {
 
 module.exports = {
   drawPointForItem,
+  drawingInstructionsForPage,
   effectiveAlign,
   parseRenderedCenteredHtml,
   pdfTextForItem,
