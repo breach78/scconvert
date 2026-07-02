@@ -88,6 +88,7 @@ const elements = {
   formatButtons: Array.from(document.querySelectorAll("[data-format]")),
   formatPanels: Array.from(document.querySelectorAll("[data-format-panel]")),
   alignmentButtons: Array.from(document.querySelectorAll("[data-alignment]")),
+  stepperButtons: Array.from(document.querySelectorAll("[data-stepper-setting] [data-stepper-direction]")),
   settingInputs: Array.from(document.querySelectorAll("[data-setting]")),
   centeredParagraphSpacing: document.querySelector(".centered-paragraph-spacing"),
   previewFrame: document.querySelector(".preview-frame"),
@@ -157,10 +158,17 @@ function bindEvents() {
     });
   });
 
+  elements.stepperButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      const setting = button.closest("[data-stepper-setting]")?.dataset.stepperSetting;
+      stepFontSetting(setting, Number(button.dataset.stepperDirection));
+    });
+  });
+
   elements.settingInputs.forEach((input) => {
     input.addEventListener("input", () => {
       const key = input.dataset.setting;
-      state.config[key] = input.type === "checkbox" ? input.checked : Number(input.value);
+      state.config[key] = input.checked;
       renderSettings();
       schedulePreview();
     });
@@ -218,11 +226,7 @@ function renderSettings() {
   });
   elements.settingInputs.forEach((input) => {
     const value = state.config[input.dataset.setting];
-    if (input.type === "checkbox") {
-      input.checked = Boolean(value);
-    } else {
-      input.value = Number(value).toFixed(1);
-    }
+    input.checked = Boolean(value);
   });
   setOutput("centeredFontSize", state.config.centeredFontSize);
   setOutput("koreanFontSize", state.config.koreanFontSize);
@@ -238,6 +242,29 @@ function setOutput(name, value) {
 
 function activeInputMode() {
   return state.comparisonMode ? "compare" : "single";
+}
+
+function stepFontSetting(setting, direction) {
+  if (!setting || !Object.prototype.hasOwnProperty.call(state.config, setting)) {
+    return;
+  }
+
+  const currentValue = Number(state.config[setting]);
+  const nextValue = clampFontSize(currentValue + (direction < 0 ? -0.5 : 0.5));
+  if (nextValue === currentValue) {
+    return;
+  }
+
+  state.config[setting] = nextValue;
+  renderSettings();
+  schedulePreview();
+}
+
+function clampFontSize(value) {
+  if (!Number.isFinite(value)) {
+    return 12.0;
+  }
+  return Math.min(24.0, Math.max(8.0, Math.round(value * 2) / 2));
 }
 
 function centeredParagraphSpacing() {

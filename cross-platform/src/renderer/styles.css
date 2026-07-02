@@ -274,20 +274,43 @@ button {
   margin-top: 8px;
 }
 
-.setting-row input[type="number"] {
-  width: 72px;
-  min-height: 28px;
-  border: 1px solid #c5cad3;
-  border-radius: 4px;
-  padding: 0 6px;
-  text-align: right;
-}
-
 .numeric-output {
   min-width: 64px;
   color: #606a78;
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+.stepper-control {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid #c5cad3;
+  border-radius: 5px;
+  background: #fff;
+}
+
+.stepper-button {
+  width: 28px;
+  min-height: 26px;
+  border: 0;
+  border-right: 1px solid #d4d8df;
+  padding: 0;
+  background: transparent;
+  color: #242933;
+  font-weight: 600;
+}
+
+.stepper-button:last-child {
+  border-right: 0;
+}
+
+.stepper-button:focus-visible {
+  outline: 2px solid rgb(20 115 230 / 55%);
+  outline-offset: -2px;
+}
+
+.stepper-button:active {
+  background: #eef1f5;
 }
 
 .readonly-group {

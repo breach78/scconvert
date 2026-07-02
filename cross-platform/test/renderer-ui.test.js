@@ -25,6 +25,9 @@ test("renderer exposes the Swift app editor, comparison, preview, and settings s
   assert.match(html, /트랜지션 볼드/);
   assert.match(html, /캐릭터 이름 정렬/);
   assert.match(html, /PDF 저장/);
+  assert.match(html, /data-stepper-setting="centeredFontSize"/);
+  assert.match(html, /data-stepper-setting="koreanFontSize"/);
+  assert.doesNotMatch(html, /type="number"/);
   assert.doesNotMatch(html, />열기</);
   assert.match(html, /preview-frame/);
   assert.match(html, /settings-divider/);
@@ -33,6 +36,8 @@ test("renderer exposes the Swift app editor, comparison, preview, and settings s
   assert.match(script, /여기는 노트 영역/);
   assert.match(script, /centeredShowRightSceneNumber/);
   assert.match(script, /koreanCharacterAlignment/);
+  assert.match(script, /function stepFontSetting/);
+  assert.match(script, /function clampFontSize/);
   assert.match(script, /window\.setTimeout\(renderPreview,\s*300\)/);
   assert.ok(
     script.indexOf("let previewTimer = null;") < script.indexOf("schedulePreview();"),
@@ -40,6 +45,7 @@ test("renderer exposes the Swift app editor, comparison, preview, and settings s
   );
   assert.match(styles, /grid-template-columns:\s*minmax\(400px,\s*0\.95fr\)\s*minmax\(500px,\s*1\.1fr\)/);
   assert.match(styles, /\.editor-card\s*\{[\s\S]*flex:\s*1;/);
+  assert.match(styles, /\.stepper-control\s*\{/);
   assert.match(styles, /\.visually-hidden\s*\{/);
 });
 
