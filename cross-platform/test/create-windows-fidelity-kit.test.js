@@ -72,6 +72,10 @@ test("PowerShell verifier exports the sample and compares the candidate", () => 
   assert.match(script, /candidate\.pdf/);
   assert.match(script, /manifest\.json/);
   assert.match(script, /Get-FileHash/);
+  assert.match(script, /windows-fidelity-result\.json/);
+  assert.match(script, /ConvertTo-Json/);
+  assert.match(script, /Write-ResultFile "PASS"/);
+  assert.match(script, /Write-ResultFile "FAIL"/);
   assert.match(script, /verify-pdf-fidelity\.js/);
   assert.match(script, /PASS Windows packaged PDF fidelity/);
 });

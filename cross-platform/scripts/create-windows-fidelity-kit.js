@@ -97,22 +97,44 @@ function verifyKitScriptContent() {
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$ResultPath = Join-Path $Root "windows-fidelity-result.json"
 
-if ($PopplerBin) {
-  $env:PATH = "$PopplerBin;$env:PATH"
+function Write-ResultFile {
+  param(
+    [string]$Status,
+    [string]$Message
+  )
+
+  $Result = [ordered]@{
+    status = $Status
+    message = $Message
+    generatedAt = (Get-Date).ToUniversalTime().ToString("o")
+    sample = "sample.md"
+    reference = "reference.pdf"
+    candidate = "candidate.pdf"
+    report = "report/report.txt"
+    appPath = $AppPath
+  }
+
+  $Result | ConvertTo-Json | Set-Content -Path $ResultPath -Encoding UTF8
 }
 
-if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-  throw "Node.js is required to run verify-pdf-fidelity.js."
-}
+try {
+  if ($PopplerBin) {
+    $env:PATH = "$PopplerBin;$env:PATH"
+  }
 
-if (-not (Get-Command pdftoppm -ErrorAction SilentlyContinue)) {
-  throw "Poppler is required. Install it with: choco install poppler -y"
-}
+  if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+    throw "Node.js is required to run verify-pdf-fidelity.js."
+  }
 
-if (-not (Get-Command pdfinfo -ErrorAction SilentlyContinue)) {
-  throw "Poppler pdfinfo is required. Install it with: choco install poppler -y"
-}
+  if (-not (Get-Command pdftoppm -ErrorAction SilentlyContinue)) {
+    throw "Poppler is required. Install it with: choco install poppler -y"
+  }
+
+  if (-not (Get-Command pdfinfo -ErrorAction SilentlyContinue)) {
+    throw "Poppler pdfinfo is required. Install it with: choco install poppler -y"
+  }
 
 function Test-ManifestFiles {
   $ManifestPath = Join-Path $Root "manifest.json"
@@ -141,42 +163,48 @@ function Test-ManifestFiles {
   }
 }
 
-Test-ManifestFiles
+  Test-ManifestFiles
 
-if (-not $AppPath) {
-  $AppDir = Join-Path $Root "app"
-  $AppPath = Join-Path $AppDir "Scenario Converter.exe"
-  if (-not (Test-Path $AppPath)) {
-    $Zip = Get-ChildItem -Path $Root -Filter "Scenario Converter-*-win.zip" | Select-Object -First 1
-    if (-not $Zip) {
-      throw "Missing Windows app zip in the kit directory."
+  if (-not $AppPath) {
+    $AppDir = Join-Path $Root "app"
+    $AppPath = Join-Path $AppDir "Scenario Converter.exe"
+    if (-not (Test-Path $AppPath)) {
+      $Zip = Get-ChildItem -Path $Root -Filter "Scenario Converter-*-win.zip" | Select-Object -First 1
+      if (-not $Zip) {
+        throw "Missing Windows app zip in the kit directory."
+      }
+      Expand-Archive -Path $Zip.FullName -DestinationPath $AppDir -Force
     }
-    Expand-Archive -Path $Zip.FullName -DestinationPath $AppDir -Force
   }
+
+  if (-not (Test-Path $AppPath)) {
+    throw "Windows app executable not found: $AppPath"
+  }
+
+  $Sample = Join-Path $Root "sample.md"
+  $Reference = Join-Path $Root "reference.pdf"
+  $Candidate = Join-Path $Root "candidate.pdf"
+  $Report = Join-Path $Root "report"
+  $Verifier = Join-Path $Root "verify-pdf-fidelity.js"
+
+  & $AppPath "--export-pdf" $Sample $Candidate "--format" "centered"
+  if ($LASTEXITCODE -ne 0) {
+    throw "Scenario Converter export failed with exit code $LASTEXITCODE."
+  }
+
+  node $Verifier $Reference $Candidate $Report
+  if ($LASTEXITCODE -ne 0) {
+    throw "PDF fidelity verification failed with exit code $LASTEXITCODE."
+  }
+
+  Write-ResultFile "PASS" "Windows packaged PDF fidelity matched"
+  Write-Host "PASS Windows packaged PDF fidelity"
+  Write-Host $Report
+  Write-Host $ResultPath
+} catch {
+  Write-ResultFile "FAIL" $_.Exception.Message
+  throw
 }
-
-if (-not (Test-Path $AppPath)) {
-  throw "Windows app executable not found: $AppPath"
-}
-
-$Sample = Join-Path $Root "sample.md"
-$Reference = Join-Path $Root "reference.pdf"
-$Candidate = Join-Path $Root "candidate.pdf"
-$Report = Join-Path $Root "report"
-$Verifier = Join-Path $Root "verify-pdf-fidelity.js"
-
-& $AppPath "--export-pdf" $Sample $Candidate "--format" "centered"
-if ($LASTEXITCODE -ne 0) {
-  throw "Scenario Converter export failed with exit code $LASTEXITCODE."
-}
-
-node $Verifier $Reference $Candidate $Report
-if ($LASTEXITCODE -ne 0) {
-  throw "PDF fidelity verification failed with exit code $LASTEXITCODE."
-}
-
-Write-Host "PASS Windows packaged PDF fidelity"
-Write-Host $Report
 `;
 }
 
@@ -199,8 +227,9 @@ Run in PowerShell from this directory:
 The script expands ${windowsZipName(version)} into .\\app, exports sample.md to
 candidate.pdf, then compares candidate.pdf against reference.pdf. It also checks
 manifest.json before export so the sample, reference PDF, app zip, and verifier
-are the exact files that were packaged together. Any hash or pixel difference
-fails the check.
+are the exact files that were packaged together. It writes
+windows-fidelity-result.json with PASS or FAIL details. Any hash or pixel
+difference fails the check.
 `;
 }
 

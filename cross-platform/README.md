@@ -61,6 +61,8 @@ npm run prepare:windows-fidelity-kit
 Then copy `build/windows-fidelity-kit` to Windows and run `.\verify-kit.ps1` in PowerShell.
 The kit includes `manifest.json`; the PowerShell script checks SHA-256 and byte
 size for the sample, reference PDF, Windows zip, and verifier before exporting.
+The script also writes `windows-fidelity-result.json` so the PASS/FAIL result can
+be sent back with the generated `candidate.pdf` and `report/report.txt`.
 
 The workflow expects private URL secrets for the exact centered PDF fonts:
 
