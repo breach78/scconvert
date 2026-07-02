@@ -14,7 +14,7 @@ test("parses rendered centered HTML into positioned PDF items", () => {
   const pages = parseRenderedCenteredHtml(`
     <section class="page body-page" data-page-number="1">
       <div class="script-item element-sceneHeading" data-element-type="sceneHeading" style="left: 108pt; top: 72pt; width: 433.2pt; height: 17pt; font-size: 12pt; font-weight: 700; text-align: left">INT. 방 - 낮</div>
-      <div class="scene-number left" style="left: 14.825pt; top: 73.935pt; width: 50pt; height: 15pt; font-size: 12pt">1</div>
+      <div class="scene-number left" style="left: 14.825pt; top: 73.935pt; width: 50pt; height: 15pt; font-size: 12pt; font-weight: 700">1</div>
     </section>
   `);
 
@@ -25,6 +25,7 @@ test("parses rendered centered HTML into positioned PDF items", () => {
   assert.equal(pages[0].items[0].top, 72);
   assert.equal(pages[0].items[0].fontWeight, "700");
   assert.equal(pages[0].items[1].className, "scene-number left");
+  assert.equal(pages[0].items[1].fontWeight, "700");
 });
 
 test("right-aligns scene numbers using measured text width", () => {
@@ -41,7 +42,7 @@ test("right-aligns scene numbers using measured text width", () => {
   assert.equal(effectiveAlign(item), "right");
   assert.deepEqual(
     drawPointForItem(item, { align: "right", textWidth: 6, textHeight: 15 }),
-    { x: 58.825, y: 74.08 }
+    { x: 58.825, y: 72.08 }
   );
 });
 
@@ -58,6 +59,21 @@ test("parses change runs from rendered HTML spans", () => {
     { text: "난 ", changeType: "unchanged" },
     { text: "지금은", changeType: "added" },
     { text: " 안 간다.", changeType: "unchanged" },
+  ]);
+});
+
+test("parses inline bold runs from rendered HTML spans", () => {
+  const pages = parseRenderedCenteredHtml(`
+    <section class="page body-page" data-page-number="1">
+      <div class="script-item element-action" data-element-type="action" style="left: 108pt; top: 72pt; width: 433.2pt; height: 17pt; font-size: 12pt; font-weight: 400; text-align: left">이렇게 <span class="text-bold" data-bold="true">강조를 하면</span> 됩니다.</div>
+    </section>
+  `);
+
+  assert.equal(pages[0].items[0].text, "이렇게 강조를 하면 됩니다.");
+  assert.deepEqual(pages[0].items[0].textRuns, [
+    { text: "이렇게 ", changeType: "unchanged" },
+    { text: "강조를 하면", changeType: "unchanged", isBold: true },
+    { text: " 됩니다.", changeType: "unchanged" },
   ]);
 });
 

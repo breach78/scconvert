@@ -71,29 +71,29 @@ function parseMarkdown(source, options = {}) {
     if (trimmed.startsWith(".")) {
       const content = trimWhitespace(trimmed.slice(1));
       if (content.length > 0) {
-        elements.push({ type: ElementType.SCENE_HEADING, text: content });
+        elements.push(styledElement(ElementType.SCENE_HEADING, content));
       }
       continue;
     }
 
     const uppercased = trimmed.toUpperCase();
     if (uppercased.startsWith("EXT.") || uppercased.startsWith("INT.")) {
-      elements.push({ type: ElementType.SCENE_HEADING, text: trimmed });
+      elements.push(styledElement(ElementType.SCENE_HEADING, trimmed));
       continue;
     }
 
     if (trimmed.startsWith("@")) {
-      elements.push({ type: ElementType.CHARACTER, text: trimmed.slice(1) });
+      elements.push(styledElement(ElementType.CHARACTER, trimmed.slice(1)));
       continue;
     }
 
     if (trimmed.startsWith("(") && trimmed.endsWith(")")) {
-      elements.push({ type: ElementType.PARENTHETICAL, text: trimmed });
+      elements.push(styledElement(ElementType.PARENTHETICAL, trimmed));
       continue;
     }
 
     if (isTransition(trimmed)) {
-      elements.push({ type: ElementType.TRANSITION, text: trimmed });
+      elements.push(styledElement(ElementType.TRANSITION, trimmed));
       continue;
     }
 
@@ -102,14 +102,56 @@ function parseMarkdown(source, options = {}) {
       previous &&
       (previous.type === ElementType.CHARACTER || previous.type === ElementType.PARENTHETICAL)
     ) {
-      elements.push({ type: ElementType.DIALOGUE, text: trimmed });
+      elements.push(styledElement(ElementType.DIALOGUE, trimmed));
       continue;
     }
 
-    elements.push({ type: ElementType.ACTION, text: trimmed });
+    elements.push(styledElement(ElementType.ACTION, trimmed));
   }
 
   return elements;
+}
+
+function styledElement(type, sourceText) {
+  const { text, textRuns } = parseInlineBold(sourceText);
+  return textRuns.length > 0 ? { type, text, textRuns } : { type, text };
+}
+
+function parseInlineBold(sourceText) {
+  const source = String(sourceText);
+  const runs = [];
+  const pattern = /\*\*([^*]+?)\*\*/g;
+  let cursor = 0;
+  let match;
+
+  while ((match = pattern.exec(source)) !== null) {
+    appendStyledRun(runs, source.slice(cursor, match.index), false);
+    appendStyledRun(runs, match[1], true);
+    cursor = match.index + match[0].length;
+  }
+
+  appendStyledRun(runs, source.slice(cursor), false);
+  const text = runs.map((run) => run.text).join("");
+  const hasBold = runs.some((run) => run.isBold);
+  return { text, textRuns: hasBold ? runs : [] };
+}
+
+function appendStyledRun(runs, text, isBold) {
+  if (!text) {
+    return;
+  }
+
+  const last = runs[runs.length - 1];
+  if (last?.isBold === isBold) {
+    last.text += text;
+    return;
+  }
+
+  runs.push({
+    text,
+    changeType: "unchanged",
+    ...(isBold ? { isBold: true } : {}),
+  });
 }
 
 function parseCoverElement(trimmed, format) {

@@ -65,6 +65,39 @@ test("recognizes centered text, transitions, characters, parentheticals, and dia
   ]);
 });
 
+test("parses double-asterisk text as inline bold runs", () => {
+  const elements = parseMarkdown(
+    [
+      "이렇게 **강조를 하면** 됩니다.",
+      "@길",
+      "대사도 **강조**합니다.",
+    ].join("\n"),
+    { format: "centered" }
+  );
+
+  assert.deepEqual(elements, [
+    {
+      type: ElementType.ACTION,
+      text: "이렇게 강조를 하면 됩니다.",
+      textRuns: [
+        { text: "이렇게 ", changeType: "unchanged" },
+        { text: "강조를 하면", changeType: "unchanged", isBold: true },
+        { text: " 됩니다.", changeType: "unchanged" },
+      ],
+    },
+    { type: ElementType.CHARACTER, text: "길" },
+    {
+      type: ElementType.DIALOGUE,
+      text: "대사도 강조합니다.",
+      textRuns: [
+        { text: "대사도 ", changeType: "unchanged" },
+        { text: "강조", changeType: "unchanged", isBold: true },
+        { text: "합니다.", changeType: "unchanged" },
+      ],
+    },
+  ]);
+});
+
 test("strips Obsidian frontmatter before parsing", () => {
   const stripped = stripFrontmatter(
     ["---", "cssclasses:", "  - fountain", "---", "# 제목", "INT. 방 - 낮"].join("\n")

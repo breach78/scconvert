@@ -83,11 +83,60 @@ test("escapes Korean screenplay text before injecting it into HTML", () => {
   assert.match(html, /&lt;script&gt;alert\('&amp;'\)&lt;\/script&gt;/);
 });
 
+test("uses the correct Korean topic particle in Korean legal notices", () => {
+  const html = renderKoreanHtml({
+    coverItems: [
+      { type: "coverTitle", text: "나비" },
+      { type: "coverProduction", text: "제작사" },
+    ],
+    layout: {
+      pageWidth: 595.2,
+      pageHeight: 841.8,
+      pages: [],
+    },
+  });
+
+  assert.match(html, /본 시나리오 &lt;나비&gt;는 제작사의 자산/);
+});
+
+test("renders Korean inline bold runs from double asterisks", () => {
+  const html = renderKoreanHtml({
+    coverItems: [],
+    layout: {
+      pageWidth: 595.2,
+      pageHeight: 841.8,
+      pages: [
+        {
+          number: 1,
+          items: [
+            item("action", "이렇게 강조를 하면 됩니다.", {
+              x: 85,
+              top: 99.2,
+              width: 425.2,
+              height: 14,
+              drawHeight: 16,
+              textRuns: [
+                { text: "이렇게 ", changeType: "unchanged" },
+                { text: "강조를 하면", changeType: "unchanged", isBold: true },
+                { text: " 됩니다.", changeType: "unchanged" },
+              ],
+            }),
+          ],
+        },
+      ],
+    },
+  });
+
+  assert.match(html, /data-bold="true">강조를 하면<\/span>/);
+  assert.doesNotMatch(html, /\*\*강조를 하면\*\*/);
+});
+
 function item(type, text, extras) {
   return {
     element: {
       type,
       text,
+      textRuns: extras?.textRuns,
       changeType: "unchanged",
     },
     text,

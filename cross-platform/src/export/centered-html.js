@@ -1,4 +1,5 @@
 const { CenteredLayout, PAGE, createDefaultConfig } = require("../core/layout-config");
+const { topicParticleFor } = require("../core/korean-particle");
 
 const REGULAR_FONT = "SansMonoCJKFinalDraft";
 const BOLD_FONT = "SansMonoCJKFinalDraft-Bold";
@@ -42,6 +43,7 @@ function renderCoverPage(items, config) {
 
   for (const item of items) {
     const isTopGroup = item.type === "title" || item.type === "revision" || item.type === "date";
+    const font = fontForCoverItem(item);
     const height = config.centeredFontSize * 1.5;
     const top = isTopGroup ? topCursor : bottomCursor;
 
@@ -60,7 +62,9 @@ function renderCoverPage(items, config) {
           top: `${roundPt(top)}pt`,
           width: `${roundPt(PAGE.width - 108.0)}pt`,
           height: `${roundPt(height)}pt`,
+          "font-family": font.family,
           "font-size": `${roundPt(config.centeredFontSize)}pt`,
+          "font-weight": font.weight,
         }),
       }, escapeHtml(item.text))
     );
@@ -74,9 +78,21 @@ function renderCoverPage(items, config) {
   }, body.join("\n"));
 }
 
+function fontForCoverItem(item) {
+  const isBold = item.type === "title";
+
+  return {
+    family: isBold
+      ? `"${BOLD_FONT}", "${REGULAR_FONT}", "Courier New", monospace`
+      : `"${REGULAR_FONT}", "Courier New", monospace`,
+    weight: isBold ? "700" : "400",
+  };
+}
+
 function renderDisclaimer(titleText, companyText) {
+  const titleParticle = topicParticleFor(titleText);
   const disclaimerText = [
-    `본 시나리오 '${titleText}'은 ${companyText}의 자산이며, 복제, 재생산, 배포 및 공개는 그 전부 또는 일부를 불문하고 엄격히 금지됩니다.`,
+    `본 시나리오 '${titleText}'${titleParticle} ${companyText}의 자산이며, 복제, 재생산, 배포 및 공개는 그 전부 또는 일부를 불문하고 엄격히 금지됩니다.`,
     `This screenplay, titled ${titleText}, is the exclusive property of ${companyText}.`,
     "Any unauthorized duplication, reproduction, distribution, or disclosure of this material, in whole or in part, is strictly prohibited.",
   ].join(" ");
@@ -156,6 +172,7 @@ function renderLeftSceneNumber(item, config) {
   const width = 50.0;
   const centerX = CenteredLayout.sceneLeft / 2.0;
   const x = centerX - (width / 2.0) - 14.175;
+  const font = fontForSceneNumber(config);
 
   return tag("div", {
     class: "scene-number left",
@@ -164,7 +181,9 @@ function renderLeftSceneNumber(item, config) {
       top: `${roundPt(item.top + SCENE_NUMBER_TOP_OFFSET)}pt`,
       width: `${roundPt(width)}pt`,
       height: `${roundPt(item.height)}pt`,
+      "font-family": font.family,
       "font-size": `${roundPt(config.centeredFontSize)}pt`,
+      "font-weight": font.weight,
     }),
   }, String(item.sceneNumber));
 }
@@ -172,6 +191,7 @@ function renderLeftSceneNumber(item, config) {
 function renderRightSceneNumber(item, config) {
   const width = 50.0;
   const x = PAGE.width - CenteredLayout.marginRight - width;
+  const font = fontForSceneNumber(config);
 
   return tag("div", {
     class: "scene-number right",
@@ -180,9 +200,22 @@ function renderRightSceneNumber(item, config) {
       top: `${roundPt(item.top + SCENE_NUMBER_TOP_OFFSET)}pt`,
       width: `${roundPt(width)}pt`,
       height: `${roundPt(item.height)}pt`,
+      "font-family": font.family,
       "font-size": `${roundPt(config.centeredFontSize)}pt`,
+      "font-weight": font.weight,
     }),
   }, String(item.sceneNumber));
+}
+
+function fontForSceneNumber(config) {
+  const isBold = config.centeredIsSceneHeadingBold;
+
+  return {
+    family: isBold
+      ? `"${BOLD_FONT}", "${REGULAR_FONT}", "Courier New", monospace`
+      : `"${REGULAR_FONT}", "Courier New", monospace`,
+    weight: isBold ? "700" : "400",
+  };
 }
 
 function fontForElement(element, config) {
@@ -215,8 +248,9 @@ function shouldRenderRuns(element, renderedText) {
 
 function renderTextRuns(element, transform) {
   return element.textRuns.map((run) => tag("span", {
-    class: `change-run ${changeClass(run.changeType)}`,
+    class: `change-run ${changeClass(run.changeType)}${run.isBold ? " text-bold" : ""}`,
     "data-change-type": run.changeType || "unchanged",
+    ...(run.isBold ? { "data-bold": "true" } : {}),
   }, escapeHtml(transform(run.text)))).join("");
 }
 
@@ -305,6 +339,10 @@ body {
 }
 .change-run {
   display: inline;
+}
+.text-bold {
+  font-family: "${BOLD_FONT}", "${REGULAR_FONT}", "Courier New", monospace;
+  font-weight: 700;
 }
 `.trim();
 }

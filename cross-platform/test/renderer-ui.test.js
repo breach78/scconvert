@@ -33,7 +33,9 @@ test("renderer exposes the Swift app editor, comparison, preview, and settings s
   assert.match(html, /settings-divider/);
   assert.match(html, /status-bar visually-hidden/);
 
-  assert.match(script, /여기는 노트 영역/);
+  assert.match(script, /이 영역은 노트 영역입니다/);
+  assert.match(script, /씬번호는 에디터에서는 쓰지 않습니다/);
+  assert.match(script, /가운데 문구를 쓰고 싶으면/);
   assert.match(script, /centeredShowRightSceneNumber/);
   assert.match(script, /koreanCharacterAlignment/);
   assert.match(script, /oldSource:\s*state\.oldMarkdownText/);

@@ -11,7 +11,7 @@ const KOREAN_LEGAL_LINE_HEIGHT = 16;
 const KOREAN_LEGAL_TOP_ADJUSTMENT = 2.56;
 const KOREAN_PAGE_NUMBER_TOP_OFFSET = -16.76;
 const PAGE_NUMBER_TOP_OFFSET = -17.92;
-const SCENE_NUMBER_TOP_OFFSET = 0.145;
+const SCENE_NUMBER_TOP_OFFSET = -1.855;
 const SWIFT_NAME_EXPANSION_EFFECT_LEFT = 0.896789;
 const SWIFT_NAME_EXPANSION_EFFECT_LEFT_MILD = 0.937;
 const SWIFT_NAME_EXPANSION_EFFECT_LEFT_WIDE = 0.826816;
@@ -146,7 +146,9 @@ function drawItem(document, item, invisibleText = false) {
   }
 
   const align = effectiveAlign(item);
-  const textWidth = document.widthOfString(text);
+  const textWidth = item.textRuns.length > 0
+    ? widthOfTextRuns(document, item)
+    : document.widthOfString(text);
   const textHeight = measuredTextHeight(document, { ...item, text }, align);
   const point = drawPointForItem(item, {
     textWidth,
@@ -413,6 +415,7 @@ function drawTextRuns(document, item, point) {
   let cursorX = point.x;
 
   for (const run of item.textRuns) {
+    document.font(fontNameForRun(item, run));
     const width = document.widthOfString(run.text);
     drawRunBackground(document, run.changeType, cursorX, point.y, width, item.fontSize);
     document.fillOpacity(textOpacityForChange(run.changeType, item.changeType));
@@ -422,6 +425,20 @@ function drawTextRuns(document, item, point) {
   }
 
   document.fillOpacity(1);
+}
+
+function widthOfTextRuns(document, item) {
+  let width = 0;
+  for (const run of item.textRuns) {
+    document.font(fontNameForRun(item, run));
+    width += document.widthOfString(run.text);
+  }
+  document.font(isBold(item) ? "bold" : "regular");
+  return width;
+}
+
+function fontNameForRun(item, run) {
+  return run.isBold || isBold(item) ? "bold" : "regular";
 }
 
 function drawChangeBackground(document, item, point, textWidth) {
@@ -632,27 +649,27 @@ function parseTextRuns(value) {
   let match;
 
   while ((match = spanPattern.exec(html)) !== null) {
-    appendRun(runs, html.slice(cursor, match.index), "unchanged");
+    appendRun(runs, html.slice(cursor, match.index), "unchanged", false);
     const attrs = parseAttributes(match[1]);
-    appendRun(runs, match[2], attrs["data-change-type"] || "unchanged");
+    appendRun(runs, match[2], attrs["data-change-type"] || "unchanged", attrs["data-bold"] === "true");
     cursor = match.index + match[0].length;
   }
 
-  appendRun(runs, html.slice(cursor), "unchanged");
+  appendRun(runs, html.slice(cursor), "unchanged", false);
   return runs;
 }
 
-function appendRun(runs, html, changeType) {
+function appendRun(runs, html, changeType, isBold) {
   const text = textContent(html);
   if (!text) {
     return;
   }
 
   const last = runs[runs.length - 1];
-  if (last?.changeType === changeType) {
+  if (last?.changeType === changeType && Boolean(last.isBold) === isBold) {
     last.text += text;
   } else {
-    runs.push({ text, changeType });
+    runs.push({ text, changeType, ...(isBold ? { isBold: true } : {}) });
   }
 }
 
