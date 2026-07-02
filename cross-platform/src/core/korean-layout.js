@@ -21,6 +21,8 @@ function planKoreanLayout(elements, options = {}) {
     cursorY: KoreanLayout.marginTop,
     pageNumber: 1,
     previousDialogueOverflow: 0,
+    suppressNextDialogueSpacing: false,
+    characterAlignment: config.koreanCharacterAlignment,
     sceneCounter: 0,
     isFirstPage: true,
   };
@@ -32,7 +34,7 @@ function planKoreanLayout(elements, options = {}) {
   while (index < bodyElements.length) {
     const sceneNumber = sceneNumberForElement(index, bodyElements, state);
     const block = processKoreanElement(index, bodyElements, sceneNumber, config);
-    const spacing = spacingBefore(block.type, previousElementType, state.cursorY) +
+    const spacing = spacingBefore(block.type, previousElementType, state.cursorY, state) +
       extraSpacingAfterOverflowingDialogue(block.type, previousElementType, state);
     const nextElementMinHeight = block.type === "sceneHeading"
       ? minimumProtectedHeightAfterScene(index + block.itemsConsumed, bodyElements, config, measurer)
@@ -58,6 +60,7 @@ function planKoreanLayout(elements, options = {}) {
     }
 
     previousElementType = block.type;
+    state.suppressNextDialogueSpacing = shouldSuppressNextDialogueSpacing(block);
     index += block.itemsConsumed;
   }
 
@@ -169,7 +172,7 @@ function characterNameGeometry(config) {
   };
 }
 
-function spacingBefore(currentType, previousElementType, cursorY) {
+function spacingBefore(currentType, previousElementType, cursorY, state) {
   if (isFirstLineOfPage(cursorY)) {
     return 0;
   }
@@ -177,9 +180,13 @@ function spacingBefore(currentType, previousElementType, cursorY) {
     return KoreanLayout.paragraphSpacing * 2.5;
   }
   if (previousElementType === "dialogue" && currentType === "dialogue") {
-    return KoreanLayout.lineSpacing;
+    return state.suppressNextDialogueSpacing ? 0 : KoreanLayout.lineSpacing;
   }
   return KoreanLayout.paragraphSpacing;
+}
+
+function shouldSuppressNextDialogueSpacing(block) {
+  return block.type === "dialogue" && /\(이어서\)/.test(block.nameText ?? "");
 }
 
 function minimumProtectedHeightAfterScene(index, elements, config, measurer) {
@@ -219,7 +226,7 @@ function drawKoreanBlock(block, state, measurement) {
 }
 
 function extraSpacingAfterOverflowingDialogue(currentType, previousElementType, state) {
-  return previousElementType === "dialogue" && currentType === "transition"
+  return state.characterAlignment === "left" && previousElementType === "dialogue" && currentType === "transition"
     ? state.previousDialogueOverflow
     : 0;
 }

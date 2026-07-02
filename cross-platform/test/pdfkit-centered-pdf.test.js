@@ -123,8 +123,12 @@ test("uses the Swift compression effect for Korean character description names",
     0.84775
   );
   assert.equal(
-    swiftNameExpansionEffect("left", 114.84, 55.8, "파발 2 (O.S)"),
-    0.832
+    swiftNameExpansionEffect("left", 64.24, 55.8, "파발 2 (O.S)"),
+    0.937
+  );
+  assert.equal(
+    swiftNameExpansionEffect("left", 78.98, 55.8, "짚신 상인 (V.O)"),
+    0.87
   );
 });
 

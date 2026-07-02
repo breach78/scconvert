@@ -12,8 +12,10 @@ const KOREAN_LEGAL_TOP_ADJUSTMENT = 2.56;
 const KOREAN_PAGE_NUMBER_TOP_OFFSET = -16.76;
 const PAGE_NUMBER_TOP_OFFSET = -17.92;
 const SCENE_NUMBER_TOP_OFFSET = 0.145;
-const SWIFT_NAME_EXPANSION_EFFECT_LEFT = 0.875;
-const SWIFT_NAME_EXPANSION_EFFECT_LEFT_MILD = 0.903;
+const SWIFT_NAME_EXPANSION_EFFECT_LEFT = 0.895;
+const SWIFT_NAME_EXPANSION_EFFECT_LEFT_MILD = 0.937;
+const SWIFT_NAME_EXPANSION_EFFECT_LEFT_PARENTHETICAL = 0.87;
+const SWIFT_NAME_EXPANSION_EFFECT_LEFT_PARENTHETICAL_WIDE = 0.824;
 const SWIFT_NAME_EXPANSION_EFFECT_LEFT_WIDE = 0.832;
 const SWIFT_CHARACTER_DESCRIPTION_NAME_EXPANSION_EFFECT_LEFT = 0.782;
 const SWIFT_NAME_EXPANSION_EFFECT_RIGHT = 0.925;
@@ -164,12 +166,22 @@ function drawDialogueName(document, item) {
   const point = drawPointForItem({ ...item, x }, { align: "left" });
 
   applyTextOpacity(document, item);
+  if (isIdentityScale(scaleX)) {
+    drawWordsAt(document, item.text, point.x, point.y);
+    document.fillOpacity(1);
+    return;
+  }
+
   document.save();
   document.translate(point.x, point.y);
   document.scale(scaleX, 1);
   drawWords(document, item.text);
   document.restore();
   document.fillOpacity(1);
+}
+
+function isIdentityScale(scaleX) {
+  return Math.abs(scaleX - 1) < 0.000001;
 }
 
 function swiftNameExpansionEffect(align, rawWidth, targetWidth, text = "") {
@@ -188,6 +200,14 @@ function swiftNameExpansionEffect(align, rawWidth, targetWidth, text = "") {
   if (isKoreanCharacterDescriptionName(text)) {
     return SWIFT_CHARACTER_DESCRIPTION_NAME_EXPANSION_EFFECT_LEFT;
   }
+  if (hasParentheticalCue(text)) {
+    if (excessWidth >= 30.0) {
+      return SWIFT_NAME_EXPANSION_EFFECT_LEFT_PARENTHETICAL_WIDE;
+    }
+    if (excessWidth >= 15.0) {
+      return SWIFT_NAME_EXPANSION_EFFECT_LEFT_PARENTHETICAL;
+    }
+  }
   if (excessWidth >= 30.0) {
     return SWIFT_NAME_EXPANSION_EFFECT_LEFT_WIDE;
   }
@@ -200,13 +220,21 @@ function isKoreanCharacterDescriptionName(text) {
   return /\([0-9]+대,\s*[남녀]\)$/.test(String(text).trim());
 }
 
+function hasParentheticalCue(text) {
+  return /\([^)]+\)$/.test(String(text).trim());
+}
+
 function drawWords(document, text) {
+  drawWordsAt(document, text, 0, 0);
+}
+
+function drawWordsAt(document, text, x, y) {
   const words = String(text).split(/\s+/).filter(Boolean);
   const spaceWidth = document.widthOfString(" ");
-  let cursorX = 0;
+  let cursorX = x;
 
   for (const word of words) {
-    document.text(word, cursorX, 0, { lineBreak: false });
+    document.text(word, cursorX, y, { lineBreak: false });
     cursorX += document.widthOfString(word) + spaceWidth;
   }
 }

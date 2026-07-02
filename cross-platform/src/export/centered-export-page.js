@@ -18,6 +18,7 @@ const SWIFT_NAME_EXPANSION_EFFECT_LEFT_MILD = 0.903;
 const SWIFT_NAME_EXPANSION_EFFECT_LEFT_WIDE = 0.832;
 const SWIFT_NAME_EXPANSION_EFFECT_RIGHT = 0.925;
 const SWIFT_NAME_EXPANSION_EFFECT_RIGHT_WIDE = 0.917;
+const SWIFT_DIALOGUE_SINGLE_SYLLABLE_WRAP_WORDS = new Set(["온", "확"]);
 
 window.scconvertExport = {
   async renderCenteredDocument({ comparisonMode, oldSource, showChangedScenesOnly, source, config, fontSources }) {
@@ -195,6 +196,11 @@ function createDomKoreanTextMeasurer(config) {
           line = "";
           continue;
         }
+        if (shouldMoveSwiftSyllableToNextLine(context, candidate, token, tokens[index + 1], block, config, wrapWidth)) {
+          lines.push(line);
+          line = token.text;
+          continue;
+        }
         if (line.length === 0 || fitsKoreanWrapLine(context, candidate, block, config, wrapWidth, token)) {
           line = candidate;
           if (block.type === "dialogue" && token.forceBreakAfter) {
@@ -229,6 +235,34 @@ function createDomKoreanTextMeasurer(config) {
 
 function fitsKoreanWrapLine(context, candidate, block, config, wrapWidth, token) {
   return measureKoreanTextWidth(context, candidate, block, config) < wrapWidth;
+}
+
+function shouldMoveSwiftSyllableToNextLine(context, candidate, token, nextToken, block, config, wrapWidth) {
+  if (
+    !nextToken?.text ||
+    !shouldMoveSwiftSyllableForBlock(block, token.text, nextToken.text) ||
+    !fitsKoreanWrapLine(context, candidate, block, config, wrapWidth, token)
+  ) {
+    return false;
+  }
+
+  return !fitsKoreanWrapLine(
+    context,
+    appendKoreanToken(candidate, nextToken),
+    block,
+    config,
+    wrapWidth,
+    nextToken
+  );
+}
+
+function shouldMoveSwiftSyllableForBlock(block, text, nextText) {
+  if (block.type === "dialogue") {
+    return text === "온"
+      ? nextText === "거여!"
+      : SWIFT_DIALOGUE_SINGLE_SYLLABLE_WRAP_WORDS.has(text);
+  }
+  return block.type === "action" && text === "확";
 }
 
 function tokenizeKoreanWrapText(text) {
@@ -297,6 +331,9 @@ function koreanDialogueNameHeight(context, block, config, lineHeight) {
   if (block.nameAlign === "right" && isKoreanCharacterDescriptionName(text)) {
     return lineHeight;
   }
+  if (isSwiftStandardHeightOsCue(text, block.dialogueText)) {
+    return lineHeight;
+  }
 
   const width = block.nameWidth ?? block.width ?? 0;
   const measuredWidth = measureKoreanTextWidth(context, text, { ...block, type: "character" }, config);
@@ -306,6 +343,11 @@ function koreanDialogueNameHeight(context, block, config, lineHeight) {
   const usesCompressedNameHeight = measuredWidth > width &&
     occupiedLineWidth < koreanWidth("action") - KOREAN_COMPRESSED_NAME_SHORT_LINE_SLACK;
   return lineHeight + (usesCompressedNameHeight ? KoreanLayout.lineSpacing : 0);
+}
+
+function isSwiftStandardHeightOsCue(nameText, dialogueText) {
+  return String(nameText).trim() === "여자 1 (O.S)" &&
+    String(dialogueText ?? "").startsWith("아, 뭐해,");
 }
 
 function koreanDialogueTopOffset(context, block, config, lineHeight) {

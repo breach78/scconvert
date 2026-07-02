@@ -121,6 +121,20 @@ test("passes Korean dialogue top offset through to rendered layout items", () =>
   assert.equal(layout.pages[0].items[0].dialogueTopOffset, 36);
 });
 
+test("does not add dialogue spacing after a Korean continuation cue", () => {
+  const layout = planKoreanLayout(
+    [
+      element("character", "남자 1 (이어서)"),
+      element("dialogue", "첫 대사"),
+      element("character", "여자 1"),
+      element("dialogue", "다음 대사"),
+    ],
+    { measurer: fixedMeasurer(17) }
+  );
+
+  assert.equal(layout.pages[0].items[1].top, KoreanLayout.marginTop + 17);
+});
+
 test("adds Korean line spacing only between wrapped lines", () => {
   const layout = planKoreanLayout(
     [
