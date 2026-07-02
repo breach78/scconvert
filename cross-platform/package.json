@@ -31,6 +31,15 @@
     "directories": {
       "output": "dist"
     },
+    "files": [
+      "**/*",
+      "!build{,/**/*}",
+      "!dist{,/**/*}",
+      "!fixtures{,/**/*}",
+      "!scripts{,/**/*}",
+      "!test{,/**/*}",
+      "!tmp{,/**/*}"
+    ],
     "extraResources": [
       {
         "from": "build/fonts",

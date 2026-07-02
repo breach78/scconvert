@@ -1,7 +1,6 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { resolveCenteredFontAssets } = require("./font-paths");
-const { tryExportWithNativeHelper } = require("./native-helper");
 const { writeCenteredPdfFromHtml } = require("./pdfkit-centered-pdf");
 
 async function exportPdfWithElectron(BrowserWindow, command, options = {}) {
@@ -11,22 +10,13 @@ async function exportPdfWithElectron(BrowserWindow, command, options = {}) {
   const settings = command.settingsPath
     ? await readJson(path.resolve(cwd, command.settingsPath))
     : {};
-  const nativeResult = command.comparisonMode
-    ? null
-    : await tryExportWithNativeHelper(command, {
-      cwd,
-      settings,
-    });
-
-  if (nativeResult) {
-    return nativeResult;
-  }
-
   if (command.format !== "centered" && command.format !== "korean") {
-    throw new Error(`Unsupported export format without native helper: ${command.format}`);
+    throw new Error(`Unsupported export format: ${command.format}`);
   }
 
-  const fontAssets = await resolveCenteredFontAssets({
+  const resolveFontAssets = options.resolveFontAssets ?? resolveCenteredFontAssets;
+  const writePdfFromHtml = options.writePdfFromHtml ?? writeCenteredPdfFromHtml;
+  const fontAssets = await resolveFontAssets({
     cwd,
     resourcesPath: options.resourcesPath ?? process.resourcesPath,
     settings,
@@ -61,7 +51,7 @@ async function exportPdfWithElectron(BrowserWindow, command, options = {}) {
       true
     );
 
-    await writeCenteredPdfFromHtml({
+    await writePdfFromHtml({
       html: renderResult.html,
       outputPath,
       regularFontPath: fontAssets.paths.regular,

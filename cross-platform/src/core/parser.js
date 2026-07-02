@@ -22,7 +22,8 @@ const ElementType = Object.freeze({
 
 function parseMarkdown(source, options = {}) {
   const format = options.format ?? "centered";
-  const text = options.stripFrontmatter === false ? source : stripFrontmatter(source);
+  const sanitizedSource = stripNonPrintingControlCharacters(source);
+  const text = options.stripFrontmatter === false ? sanitizedSource : stripFrontmatter(sanitizedSource);
   const lines = text.split(/\r\n|\n|\r/);
   const elements = [];
   let isSkippingExcludedSection = false;
@@ -147,6 +148,10 @@ function stripFrontmatter(source) {
   }
 
   return lines.slice(closingIndex + 2).join("\n");
+}
+
+function stripNonPrintingControlCharacters(source) {
+  return String(source ?? "").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "");
 }
 
 function isTransition(text) {

@@ -77,6 +77,14 @@ test("strips Obsidian frontmatter before parsing", () => {
   ]);
 });
 
+test("drops non-printing control characters before rendering", () => {
+  const elements = parseMarkdown("허균이 우습게 희롱\b한다.", { format: "centered" });
+
+  assert.deepEqual(elements, [
+    { type: ElementType.ACTION, text: "허균이 우습게 희롱한다." },
+  ]);
+});
+
 function countByType(elements) {
   const counts = {};
   for (const element of elements) {

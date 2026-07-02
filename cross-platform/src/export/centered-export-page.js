@@ -9,6 +9,7 @@ const { renderKoreanHtml } = require("./korean-html");
 const PT_TO_PX = 96 / 72;
 const REGULAR_FONT = "SansMonoCJKFinalDraft";
 const BOLD_FONT = "SansMonoCJKFinalDraft-Bold";
+const SWIFT_WRAP_WIDTH_ADJUSTMENT = 0.05;
 
 window.scconvertExport = {
   async renderCenteredDocument({ comparisonMode, oldSource, showChangedScenesOnly, source, config, fontSources }) {
@@ -113,12 +114,13 @@ function createDomTextMeasurer(config) {
     wrapLines(element, width) {
       const text = textForElement(element);
       const words = text.split(/\s+/).filter(Boolean);
+      const wrapWidth = adjustedWrapWidth(width);
       const lines = [];
       let line = "";
 
       for (const word of words) {
         const candidate = line.length > 0 ? `${line} ${word}` : word;
-        if (line.length === 0 || measureTextWidth(context, candidate, element, config) <= width) {
+        if (line.length === 0 || measureTextWidth(context, candidate, element, config) < wrapWidth) {
           line = candidate;
           continue;
         }
@@ -133,7 +135,7 @@ function createDomTextMeasurer(config) {
 
       const height = lineHeightForElement(element, config, lineHeightCache);
       return (lines.length > 0 ? lines : [""]).flatMap((value) =>
-        splitLongLineIfNeeded(context, value, element, config, width, height)
+        splitLongLineIfNeeded(context, value, element, config, wrapWidth, height)
       );
     },
   };
@@ -161,12 +163,13 @@ function createDomKoreanTextMeasurer(config) {
       const text = block.text ?? "";
       const width = block.width;
       const words = text.split(/\s+/).filter(Boolean);
+      const wrapWidth = adjustedWrapWidth(width);
       const lines = [];
       let line = "";
 
       for (const word of words) {
         const candidate = line.length > 0 ? `${line} ${word}` : word;
-        if (line.length === 0 || measureKoreanTextWidth(context, candidate, block, config) <= width) {
+        if (line.length === 0 || measureKoreanTextWidth(context, candidate, block, config) < wrapWidth) {
           line = candidate;
           continue;
         }
@@ -181,14 +184,14 @@ function createDomKoreanTextMeasurer(config) {
 
       const height = lineHeightForKoreanBlock(block, config, lineHeightCache);
       return (lines.length > 0 ? lines : [""]).flatMap((value) =>
-        splitLongKoreanLineIfNeeded(context, value, block, config, width, height)
+        splitLongKoreanLineIfNeeded(context, value, block, config, wrapWidth, height)
       );
     },
   };
 }
 
 function splitLongLineIfNeeded(context, text, element, config, width, height) {
-  if (measureTextWidth(context, text, element, config) <= width) {
+  if (measureTextWidth(context, text, element, config) < width) {
     return [{ text, height }];
   }
 
@@ -197,7 +200,7 @@ function splitLongLineIfNeeded(context, text, element, config, width, height) {
 
   while (start < text.length) {
     let end = start + 1;
-    while (end <= text.length && measureTextWidth(context, text.slice(start, end), element, config) <= width) {
+    while (end <= text.length && measureTextWidth(context, text.slice(start, end), element, config) < width) {
       end += 1;
     }
 
@@ -210,7 +213,7 @@ function splitLongLineIfNeeded(context, text, element, config, width, height) {
 }
 
 function splitLongKoreanLineIfNeeded(context, text, block, config, width, height) {
-  if (measureKoreanTextWidth(context, text, block, config) <= width) {
+  if (measureKoreanTextWidth(context, text, block, config) < width) {
     return [{ text, height }];
   }
 
@@ -219,7 +222,7 @@ function splitLongKoreanLineIfNeeded(context, text, block, config, width, height
 
   while (start < text.length) {
     let end = start + 1;
-    while (end <= text.length && measureKoreanTextWidth(context, text.slice(start, end), block, config) <= width) {
+    while (end <= text.length && measureKoreanTextWidth(context, text.slice(start, end), block, config) < width) {
       end += 1;
     }
 
@@ -239,6 +242,10 @@ function measureTextWidth(context, text, element, config) {
 function measureKoreanTextWidth(context, text, block, config) {
   context.font = canvasFontForKoreanBlock(block, config);
   return context.measureText(text).width / PT_TO_PX;
+}
+
+function adjustedWrapWidth(width) {
+  return Math.max(0, width - SWIFT_WRAP_WIDTH_ADJUSTMENT);
 }
 
 function lineHeightForElement(element, config, cache) {
