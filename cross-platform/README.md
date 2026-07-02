@@ -62,7 +62,7 @@ Then copy `build/windows-fidelity-kit` to Windows and run `.\verify-kit.ps1` in 
 The kit includes `manifest.json`; the PowerShell script checks SHA-256 and byte
 size for the sample, reference PDF, Windows zip, and verifier before exporting.
 It needs Poppler on Windows; Node.js is optional because the script falls back to
-a PowerShell-native raster comparison when Node.js is not installed.
+a PowerShell-native raster and normalized text comparison when Node.js is not installed.
 Users can also run `verify-kit.cmd`, which launches the PowerShell verifier with
 execution policy bypass and writes `windows-fidelity-console.log`.
 The script also writes `windows-fidelity-result.json` so the PASS/FAIL result can

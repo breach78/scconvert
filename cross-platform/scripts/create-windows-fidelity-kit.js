@@ -186,6 +186,19 @@ function Invoke-RasterizePdf {
   }
 }
 
+function Invoke-ExtractPdfText {
+  param(
+    [string]$PdfToText,
+    [string]$PdfPath,
+    [string]$OutputPath
+  )
+
+  & $PdfToText "-layout" $PdfPath $OutputPath
+  if ($LASTEXITCODE -ne 0) {
+    throw "pdftotext failed for $PdfPath with exit code $LASTEXITCODE."
+  }
+}
+
 function Test-ManifestFiles {
   $ManifestPath = Join-Path $Root "manifest.json"
   if (-not (Test-Path $ManifestPath)) {
@@ -223,13 +236,33 @@ function Write-Report {
   $Lines | Set-Content -Path (Join-Path $Report "report.txt") -Encoding UTF8
 }
 
+function Normalize-ExtractedText {
+  param(
+    [string]$Value
+  )
+
+  return $Value.Normalize([Text.NormalizationForm]::FormKC).Replace("⺠", "民")
+}
+
+function Test-ExtractedTextFidelity {
+  param(
+    [string]$Reference,
+    [string]$Candidate
+  )
+
+  $ReferenceText = Normalize-ExtractedText (Get-Content $Reference -Raw)
+  $CandidateText = Normalize-ExtractedText (Get-Content $Candidate -Raw)
+  return $ReferenceText -eq $CandidateText
+}
+
 function Test-PdfFidelity {
   param(
     [string]$Reference,
     [string]$Candidate,
     [string]$Report,
     [string]$PdfInfo,
-    [string]$PdfToPpm
+    [string]$PdfToPpm,
+    [string]$PdfToText
   )
 
   Remove-Item -Path $Report -Recurse -Force -ErrorAction SilentlyContinue
@@ -282,6 +315,17 @@ function Test-PdfFidelity {
     }
   }
 
+  $ReferenceText = Join-Path $Report "reference.txt"
+  $CandidateText = Join-Path $Report "candidate.txt"
+  Invoke-ExtractPdfText $PdfToText $Reference $ReferenceText
+  Invoke-ExtractPdfText $PdfToText $Candidate $CandidateText
+  if (Test-ExtractedTextFidelity $ReferenceText $CandidateText) {
+    $Lines.Add("PASS extracted text")
+  } else {
+    $Lines.Add("FAIL extracted text mismatch")
+    $Ok = $false
+  }
+
   $Lines.Add($(if ($Ok) { "PASS pdf fidelity check" } else { "FAIL pdf fidelity check" }))
   Write-Report $Report $Lines
   if (-not $Ok) {
@@ -297,6 +341,7 @@ function Invoke-NodePdfVerifier {
     [string]$Verifier
   )
 
+  $env:SCONVERT_COMPARE_TEXT = "1"
   node $Verifier $Reference $Candidate $Report
   if ($LASTEXITCODE -ne 0) {
     throw "PDF fidelity verification failed with exit code $LASTEXITCODE."
@@ -309,10 +354,11 @@ function Invoke-PowerShellPdfVerifier {
     [string]$Candidate,
     [string]$Report,
     [string]$PdfInfo,
-    [string]$PdfToPpm
+    [string]$PdfToPpm,
+    [string]$PdfToText
   )
 
-  Test-PdfFidelity $Reference $Candidate $Report $PdfInfo $PdfToPpm
+  Test-PdfFidelity $Reference $Candidate $Report $PdfInfo $PdfToPpm $PdfToText
 }
 
 function Invoke-PdfExport {
@@ -350,6 +396,7 @@ try {
 
   $PdfToPpm = Find-RequiredCommand "pdftoppm" "Poppler is required. Install it with: choco install poppler -y"
   $PdfInfo = Find-RequiredCommand "pdfinfo" "Poppler pdfinfo is required. Install it with: choco install poppler -y"
+  $PdfToText = Find-RequiredCommand "pdftotext" "Poppler pdftotext is required. Install it with: choco install poppler -y"
   Test-ManifestFiles
 
   if (-not $AppPath) {
@@ -379,7 +426,7 @@ try {
   if (Get-Command node -ErrorAction SilentlyContinue) {
     Invoke-NodePdfVerifier $Reference $Candidate $Report $Verifier
   } else {
-    Invoke-PowerShellPdfVerifier $Reference $Candidate $Report $PdfInfo $PdfToPpm
+    Invoke-PowerShellPdfVerifier $Reference $Candidate $Report $PdfInfo $PdfToPpm $PdfToText
   }
 
   Write-ResultFile "PASS" "Windows packaged PDF fidelity matched"

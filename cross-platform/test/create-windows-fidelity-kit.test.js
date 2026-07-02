@@ -114,6 +114,17 @@ test("PowerShell verifier can compare PDFs without Node.js", () => {
   assert.match(script, /PASS pdf fidelity check/);
 });
 
+test("PowerShell verifier compares normalized extracted text in every verification path", () => {
+  const script = verifyKitScriptContent();
+
+  assert.match(script, /\$env:SCONVERT_COMPARE_TEXT = "1"/);
+  assert.match(script, /Find-RequiredCommand "pdftotext"/);
+  assert.match(script, /function Normalize-ExtractedText/);
+  assert.match(script, /Replace\("⺠", "民"\)/);
+  assert.match(script, /PASS extracted text/);
+  assert.match(script, /FAIL extracted text mismatch/);
+});
+
 async function writeFile(filePath, content) {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   await fs.writeFile(filePath, content);
