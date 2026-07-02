@@ -1,0 +1,93 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const {
+  drawPointForItem,
+  effectiveAlign,
+  parseRenderedCenteredHtml,
+  wrapTextLines,
+} = require("../src/export/pdfkit-centered-pdf");
+
+test("parses rendered centered HTML into positioned PDF items", () => {
+  const pages = parseRenderedCenteredHtml(`
+    <section class="page body-page" data-page-number="1">
+      <div class="script-item element-sceneHeading" data-element-type="sceneHeading" style="left: 108pt; top: 72pt; width: 433.2pt; height: 17pt; font-size: 12pt; font-weight: 700; text-align: left">INT. 방 - 낮</div>
+      <div class="scene-number left" style="left: 14.825pt; top: 73.935pt; width: 50pt; height: 15pt; font-size: 12pt">1</div>
+    </section>
+  `);
+
+  assert.equal(pages.length, 1);
+  assert.equal(pages[0].number, 1);
+  assert.equal(pages[0].items[0].text, "INT. 방 - 낮");
+  assert.equal(pages[0].items[0].x, 108);
+  assert.equal(pages[0].items[0].top, 72);
+  assert.equal(pages[0].items[0].fontWeight, "700");
+  assert.equal(pages[0].items[1].className, "scene-number left");
+});
+
+test("right-aligns scene numbers using measured text width", () => {
+  const item = {
+    align: null,
+    className: "scene-number left",
+    height: 15,
+    text: "1",
+    top: 73.935,
+    width: 50,
+    x: 14.825,
+  };
+
+  assert.equal(effectiveAlign(item), "right");
+  assert.deepEqual(
+    drawPointForItem(item, { align: "right", textWidth: 6, textHeight: 15 }),
+    { x: 58.825, y: 74.08 }
+  );
+});
+
+test("centers cover items using measured text width", () => {
+  const item = {
+    align: null,
+    className: "cover-item",
+    height: 18,
+    text: "길동",
+    top: 294.63,
+    width: 487.2,
+    x: 54,
+  };
+
+  assert.equal(effectiveAlign(item), "center");
+  assert.deepEqual(
+    drawPointForItem(item, { align: "center", textWidth: 24, textHeight: 18 }),
+    { x: 285.6, y: 294.71 }
+  );
+});
+
+test("places page numbers at the Quartz text top", () => {
+  const item = {
+    align: null,
+    className: "page-number",
+    height: 15,
+    text: "2.",
+    top: 64.35,
+    width: 30,
+    x: 511.2,
+  };
+
+  const point = drawPointForItem(item, { textWidth: 12, textHeight: 15 });
+  assert.equal(point.x, 511.2);
+  assert.ok(Math.abs(point.y - 46.43) < 0.000001, `${point.y} != 46.43`);
+});
+
+test("wraps disclaimer text with measured word widths", () => {
+  const widths = new Map([
+    ["A", 40],
+    ["A B", 90],
+    ["A B C", 140],
+    ["C", 40],
+  ]);
+  const document = {
+    widthOfString(value) {
+      return widths.get(value) ?? 40;
+    },
+  };
+
+  assert.deepEqual(wrapTextLines(document, "A B C", 100), ["A B", "C"]);
+});

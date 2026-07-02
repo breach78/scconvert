@@ -45,3 +45,51 @@ test("finds an executable helper from settings before fallback candidates", asyn
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("prefers the app-built helper over legacy plugin helper paths", async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-helper-test-"));
+  const appDir = path.join(tmpDir, "cross-platform");
+  const builtHelperPath = path.join(appDir, "build", "bin", "scconvert-helper");
+  const legacyHelperPath = path.join(tmpDir, "obsidian-plugin", "bin", "scconvert-helper");
+
+  await fs.mkdir(path.dirname(builtHelperPath), { recursive: true });
+  await fs.mkdir(path.dirname(legacyHelperPath), { recursive: true });
+  await fs.writeFile(builtHelperPath, "#!/bin/sh\nexit 0\n", "utf8");
+  await fs.writeFile(legacyHelperPath, "#!/bin/sh\nexit 0\n", "utf8");
+  await fs.chmod(builtHelperPath, 0o755);
+  await fs.chmod(legacyHelperPath, 0o755);
+
+  try {
+    const found = await findNativeHelper({
+      cwd: appDir,
+      resourcesPath: null,
+      settings: {},
+    });
+
+    assert.equal(found, builtHelperPath);
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("can disable the native helper for Chromium fallback diagnostics", async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-helper-test-"));
+  const helperPath = path.join(tmpDir, "build", "bin", "scconvert-helper");
+
+  await fs.mkdir(path.dirname(helperPath), { recursive: true });
+  await fs.writeFile(helperPath, "#!/bin/sh\nexit 0\n", "utf8");
+  await fs.chmod(helperPath, 0o755);
+
+  try {
+    const found = await findNativeHelper({
+      cwd: tmpDir,
+      env: { SCONVERT_DISABLE_NATIVE_HELPER: "1" },
+      resourcesPath: null,
+      settings: {},
+    });
+
+    assert.equal(found, null);
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});

@@ -47,10 +47,15 @@ async function tryExportWithNativeHelper(command, options = {}) {
 }
 
 async function findNativeHelper({ cwd, env = {}, resourcesPath, settings = {} }) {
+  if (env.SCONVERT_DISABLE_NATIVE_HELPER === "1") {
+    return null;
+  }
+
   const candidates = [
     settings.nativeHelperPath,
     env.SCONVERT_NATIVE_HELPER,
     resourcesPath && path.join(resourcesPath, "bin", "scconvert-helper"),
+    path.resolve(cwd, "build", "bin", "scconvert-helper"),
     path.resolve(cwd, "..", "obsidian-plugin", "bin", "scconvert-helper"),
     path.resolve(cwd, "..", "convert scene", "ObsidianPlugin", "scconvert-helper"),
     path.join(os.homedir(), ".scconvert", "bin", "scconvert-helper"),
