@@ -35,6 +35,13 @@ The script rasterizes both PDFs and compares every rendered page. It exits non-z
 
 The GitHub Actions workflow in `.github/workflows/pdf-fidelity.yml` builds a macOS packaged reference PDF, builds the Windows packaged app, exports the same fixture from the Windows executable, and compares the two PDFs pixel-by-pixel.
 
+After generating or downloading a macOS packaged reference PDF, the same Windows check can be run manually on Windows:
+
+```powershell
+npm run dist:win
+npm run verify:windows-fidelity -- --reference build/mac-reference/candidate.pdf
+```
+
 The workflow expects private URL secrets for the exact centered PDF fonts:
 
 - `SCONVERT_REGULAR_FONT_URL`

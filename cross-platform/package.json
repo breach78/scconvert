@@ -19,6 +19,7 @@
     "test": "node --test",
     "verify:packaged": "node scripts/verify-packaged-export.js",
     "verify:pdf": "node scripts/verify-pdf-fidelity.js",
+    "verify:windows-fidelity": "node scripts/verify-windows-fidelity.js",
     "verify:win-package": "node scripts/verify-win-package.js"
   },
   "build": {

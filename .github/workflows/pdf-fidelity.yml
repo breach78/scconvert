@@ -121,7 +121,7 @@ jobs:
           path: cross-platform/build/mac-reference
 
       - name: Compare Windows packaged PDF against macOS packaged PDF
-        run: npm run verify:packaged -- --sample fixtures/gildong-10.1.5-final.md --reference build/mac-reference/candidate.pdf --output-dir build/windows-fidelity --app "dist/win-unpacked/Scenario Converter.exe"
+        run: npm run verify:windows-fidelity -- --reference build/mac-reference/candidate.pdf
 
       - name: Upload Windows fidelity report
         uses: actions/upload-artifact@v7
