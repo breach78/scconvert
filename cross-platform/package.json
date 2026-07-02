@@ -17,7 +17,8 @@
     "start": "electron .",
     "test": "node --test",
     "verify:packaged": "node scripts/verify-packaged-export.js",
-    "verify:pdf": "bash scripts/verify-pdf-fidelity.sh"
+    "verify:pdf": "bash scripts/verify-pdf-fidelity.sh",
+    "verify:win-package": "node scripts/verify-win-package.js"
   },
   "build": {
     "appId": "studio.gojip.scconvert",
