@@ -107,12 +107,17 @@ exit /b %EXITCODE%
 function verifyKitScriptContent() {
   return String.raw`param(
   [string]$AppPath = "",
-  [string]$PopplerBin = ""
+  [string]$PopplerBin = "",
+  [int]$ExportTimeoutSeconds = 300
 )
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ResultPath = Join-Path $Root "windows-fidelity-result.json"
+
+if ($ExportTimeoutSeconds -le 0) {
+  throw "ExportTimeoutSeconds must be greater than 0."
+}
 
 function Write-ResultFile {
   param(
@@ -310,6 +315,34 @@ function Invoke-PowerShellPdfVerifier {
   Test-PdfFidelity $Reference $Candidate $Report $PdfInfo $PdfToPpm
 }
 
+function Invoke-PdfExport {
+  param(
+    [string]$AppPath,
+    [string]$Sample,
+    [string]$Candidate,
+    [int]$ExportTimeoutSeconds
+  )
+
+  $Quote = [char]34
+  $Arguments = @(
+    "--export-pdf",
+    "$Quote$Sample$Quote",
+    "$Quote$Candidate$Quote",
+    "--format",
+    "centered"
+  )
+  $Process = Start-Process -FilePath $AppPath -ArgumentList $Arguments -PassThru -WindowStyle Hidden
+  if (-not $Process.WaitForExit($ExportTimeoutSeconds * 1000)) {
+    $Process.Kill()
+    $Process.WaitForExit()
+    throw "Scenario Converter export timed out after $ExportTimeoutSeconds seconds."
+  }
+
+  if ($Process.ExitCode -ne 0) {
+    throw "Scenario Converter export failed with exit code $($Process.ExitCode)."
+  }
+}
+
 try {
   if ($PopplerBin) {
     $env:PATH = "$PopplerBin;$env:PATH"
@@ -341,10 +374,7 @@ try {
   $Report = Join-Path $Root "report"
   $Verifier = Join-Path $Root "verify-pdf-fidelity.js"
 
-  & $AppPath "--export-pdf" $Sample $Candidate "--format" "centered"
-  if ($LASTEXITCODE -ne 0) {
-    throw "Scenario Converter export failed with exit code $LASTEXITCODE."
-  }
+  Invoke-PdfExport $AppPath $Sample $Candidate $ExportTimeoutSeconds
 
   if (Get-Command node -ErrorAction SilentlyContinue) {
     Invoke-NodePdfVerifier $Reference $Candidate $Report $Verifier
@@ -379,6 +409,10 @@ Requirements on Windows:
 Run in PowerShell from this directory:
 
   .\\verify-kit.ps1
+
+The PDF export step has a 300 second timeout by default. Override it with:
+
+  .\\verify-kit.ps1 -ExportTimeoutSeconds 600
 
 Or double-click verify-kit.cmd. It runs the PowerShell verifier with execution
 policy bypass and writes windows-fidelity-console.log.

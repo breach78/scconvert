@@ -92,6 +92,17 @@ test("PowerShell verifier exports the sample and compares the candidate", () => 
   assert.match(script, /PASS Windows packaged PDF fidelity/);
 });
 
+test("PowerShell verifier times out a hung PDF export", () => {
+  const script = verifyKitScriptContent();
+
+  assert.match(script, /\[int\]\$ExportTimeoutSeconds = 300/);
+  assert.match(script, /function Invoke-PdfExport/);
+  assert.match(script, /Start-Process/);
+  assert.match(script, /WaitForExit\(\$ExportTimeoutSeconds \* 1000\)/);
+  assert.match(script, /Kill\(\)/);
+  assert.match(script, /timed out after \$ExportTimeoutSeconds seconds/);
+});
+
 test("PowerShell verifier can compare PDFs without Node.js", () => {
   const script = verifyKitScriptContent();
 
