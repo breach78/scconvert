@@ -3,6 +3,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
+const { verifyPdfFidelity } = require("./verify-pdf-fidelity");
 
 const execFileAsync = promisify(execFile);
 const PRODUCT_NAME = "Scenario Converter";
@@ -115,17 +116,15 @@ async function exportWithPackagedApp({ app, cwd, format, outputPath, sample }) {
 }
 
 async function comparePdfs({ candidate, compareText, cwd, reference, reportDir }) {
-  await execFileAsync("bash", [
-    path.join(cwd, "scripts", "verify-pdf-fidelity.sh"),
-    reference,
-    candidate,
-    reportDir,
-  ], {
-    cwd,
+  await verifyPdfFidelity({
+    candidatePdf: candidate,
+    compareText,
     env: {
       ...process.env,
       SCONVERT_COMPARE_TEXT: compareText ? "1" : "0",
     },
+    outputDir: reportDir,
+    referencePdf: reference,
   });
 }
 

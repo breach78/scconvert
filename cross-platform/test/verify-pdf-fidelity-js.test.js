@@ -1,0 +1,125 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const test = require("node:test");
+const {
+  parseVerifyPdfArgs,
+  verifyPdfFidelity,
+} = require("../scripts/verify-pdf-fidelity");
+
+test("parses PDF fidelity verification arguments", () => {
+  assert.deepEqual(
+    parseVerifyPdfArgs(["node", "verify-pdf-fidelity.js", "reference.pdf", "candidate.pdf", "report"]),
+    {
+      candidatePdf: "candidate.pdf",
+      outputDir: "report",
+      referencePdf: "reference.pdf",
+    }
+  );
+  assert.equal(parseVerifyPdfArgs(["node", "verify-pdf-fidelity.js"]), null);
+});
+
+test("compares rasterized PDF pages without Unix shell tools", async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-pdf-fidelity-"));
+  const paths = await makeFixturePaths(tmpDir);
+
+  try {
+    await verifyPdfFidelity({
+      candidatePdf: paths.candidatePdf,
+      compareText: false,
+      env: toolEnv(paths),
+      execFileAsync: fakePoppler({ changedCandidate: false }),
+      outputDir: paths.outputDir,
+      referencePdf: paths.referencePdf,
+    });
+
+    const report = await fs.readFile(path.join(paths.outputDir, "report.txt"), "utf8");
+    assert.match(report, /PASS page-01\.ppm/);
+    assert.match(report, /PASS pdf fidelity check/);
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("fails when a rasterized page differs", async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-pdf-fidelity-"));
+  const paths = await makeFixturePaths(tmpDir);
+
+  try {
+    await assert.rejects(
+      () => verifyPdfFidelity({
+        candidatePdf: paths.candidatePdf,
+        compareText: false,
+        env: toolEnv(paths),
+        execFileAsync: fakePoppler({ changedCandidate: true }),
+        outputDir: paths.outputDir,
+        referencePdf: paths.referencePdf,
+      }),
+      /PDF fidelity check failed/
+    );
+
+    const report = await fs.readFile(path.join(paths.outputDir, "report.txt"), "utf8");
+    assert.match(report, /FAIL pixel mismatch: page-01\.ppm/);
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+async function makeFixturePaths(tmpDir) {
+  const binDir = path.join(tmpDir, "bin");
+  const referencePdf = path.join(tmpDir, "reference.pdf");
+  const candidatePdf = path.join(tmpDir, "candidate.pdf");
+  const paths = {
+    candidatePdf,
+    outputDir: path.join(tmpDir, "report"),
+    pdfinfo: path.join(binDir, "pdfinfo"),
+    pdftoppm: path.join(binDir, "pdftoppm"),
+    referencePdf,
+  };
+
+  await writeFile(paths.pdfinfo, "");
+  await writeFile(paths.pdftoppm, "");
+  await fs.chmod(paths.pdfinfo, 0o755);
+  await fs.chmod(paths.pdftoppm, 0o755);
+  await writeFile(referencePdf, "reference");
+  await writeFile(candidatePdf, "candidate");
+  return paths;
+}
+
+function toolEnv(paths) {
+  return {
+    PATH: path.dirname(paths.pdfinfo),
+    PDFINFO: paths.pdfinfo,
+    PDFTOPPM: paths.pdftoppm,
+    SCONVERT_COMPARE_TEXT: "0",
+  };
+}
+
+function fakePoppler({ changedCandidate }) {
+  return async (command, args) => {
+    const toolName = path.basename(command);
+
+    if (toolName === "pdfinfo") {
+      return { stdout: "Pages: 1\n" };
+    }
+
+    if (toolName === "pdftoppm") {
+      const pdfPath = args[2];
+      const outputPrefix = args[3];
+      const isCandidate = path.basename(pdfPath) === "candidate.pdf";
+      await writeFile(
+        `${outputPrefix}-01.ppm`,
+        changedCandidate && isCandidate ? "changed" : "same"
+      );
+      return { stdout: "" };
+    }
+
+    throw new Error(`Unexpected tool: ${command}`);
+  };
+}
+
+async function writeFile(filePath, content) {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  await fs.writeFile(filePath, content);
+}
