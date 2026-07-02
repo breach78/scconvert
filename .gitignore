@@ -21,3 +21,8 @@ obsidian-plugin/node_modules/
 obsidian-plugin/main.js
 obsidian-plugin/bin/
 obsidian-plugin/data.json
+
+# Cross-platform Electron port
+cross-platform/node_modules/
+cross-platform/build/
+cross-platform/dist/

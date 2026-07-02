@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Scenario Converter</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="editor-pane" aria-label="원고 편집">
+        <div class="toolbar">
+          <div class="segmented-control" role="group" aria-label="입력 모드">
+            <button class="segment is-active" type="button">단일</button>
+            <button class="segment" type="button">비교</button>
+          </div>
+          <button class="secondary-button" type="button">열기</button>
+        </div>
+        <textarea class="editor" spellcheck="false" aria-label="원고"></textarea>
+      </section>
+
+      <section class="preview-pane" aria-label="PDF 미리보기">
+        <div class="toolbar">
+          <strong>미리보기</strong>
+          <button class="primary-button" type="button">PDF 저장</button>
+        </div>
+        <div class="preview-surface">
+          <div class="page-placeholder"></div>
+        </div>
+      </section>
+    </main>
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,124 @@
+:root {
+  color-scheme: light;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #eceef1;
+  color: #202124;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+.app-shell {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+button,
+textarea {
+  font: inherit;
+}
+
+.app-shell {
+  display: grid;
+  grid-template-columns: minmax(420px, 1fr) minmax(520px, 1.1fr);
+  overflow: hidden;
+}
+
+.editor-pane,
+.preview-pane {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-pane {
+  border-right: 1px solid #cfd4dc;
+  background: #f7f8fa;
+}
+
+.preview-pane {
+  background: #e3e6eb;
+}
+
+.toolbar {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #d4d8df;
+  background: #f9fafb;
+}
+
+.segmented-control {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 6px;
+  background: #e2e5ea;
+}
+
+.segment,
+.primary-button,
+.secondary-button {
+  min-height: 30px;
+  border: 0;
+  border-radius: 5px;
+  padding: 0 12px;
+  cursor: default;
+}
+
+.segment {
+  background: transparent;
+  color: #4c5563;
+}
+
+.segment.is-active {
+  background: #1473e6;
+  color: #fff;
+}
+
+.primary-button {
+  background: #1473e6;
+  color: #fff;
+}
+
+.secondary-button {
+  border: 1px solid #c5cad3;
+  background: #fff;
+  color: #242933;
+}
+
+.editor {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  resize: none;
+  border: 0;
+  outline: none;
+  padding: 18px;
+  background: #fff;
+  color: #14171a;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.preview-surface {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 28px;
+}
+
+.page-placeholder {
+  width: 595px;
+  height: 842px;
+  margin: 0 auto;
+  background: #fff;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 18%);
+}
