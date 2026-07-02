@@ -5,6 +5,9 @@ const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 
 const execFileAsync = promisify(execFile);
+const EXTRACTED_TEXT_EQUIVALENTS = new Map([
+  ["⺠", "民"],
+]);
 
 async function verifyPdfFidelity(options = {}) {
   const referencePdf = path.resolve(options.referencePdf);
@@ -29,7 +32,7 @@ async function verifyPdfFidelity(options = {}) {
   const pdftotext = await findTool({
     name: "pdftotext",
     override: env.PDFTOTEXT,
-    required: false,
+    required: compareText,
     env,
   });
 
@@ -103,7 +106,7 @@ async function verifyPdfFidelity(options = {}) {
     const candidateText = path.join(outputDir, "candidate.txt");
     await run(pdftotext, ["-layout", referencePdf, referenceText]);
     await run(pdftotext, ["-layout", candidatePdf, candidateText]);
-    if (await sameFile(referenceText, candidateText)) {
+    if (await sameNormalizedText(referenceText, candidateText)) {
       report.push("PASS extracted text");
     } else {
       report.push("FAIL extracted text mismatch");
@@ -176,6 +179,22 @@ async function sameFile(left, right) {
     fs.readFile(right),
   ]);
   return leftContent.equals(rightContent);
+}
+
+async function sameNormalizedText(left, right) {
+  const [leftContent, rightContent] = await Promise.all([
+    fs.readFile(left, "utf8"),
+    fs.readFile(right, "utf8"),
+  ]);
+  return normalizeExtractedText(leftContent) === normalizeExtractedText(rightContent);
+}
+
+function normalizeExtractedText(value) {
+  let normalized = value.normalize("NFKC");
+  for (const [from, to] of EXTRACTED_TEXT_EQUIVALENTS) {
+    normalized = normalized.replaceAll(from, to);
+  }
+  return normalized;
 }
 
 async function writeReport(outputDir, lines) {

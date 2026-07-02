@@ -42,7 +42,7 @@ The script rasterizes both PDFs and compares every rendered page. It exits non-z
 
 ## Cross-Platform CI Gate
 
-The GitHub Actions workflow in `.github/workflows/pdf-fidelity.yml` builds a macOS packaged reference PDF, builds the Windows packaged app, exports the same fixture from the Windows executable, and compares the two PDFs pixel-by-pixel.
+The GitHub Actions workflow in `.github/workflows/pdf-fidelity.yml` builds a macOS packaged reference PDF, builds the Windows packaged app, exports the same fixture from the Windows executable, and compares the two PDFs pixel-by-pixel plus normalized extracted text.
 
 After generating or downloading a macOS packaged reference PDF, the same Windows check can be run manually on Windows:
 

@@ -66,6 +66,58 @@ test("fails when a rasterized page differs", async () => {
   }
 });
 
+test("requires pdftotext when extracted text comparison is enabled", async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-pdf-fidelity-"));
+  const paths = await makeFixturePaths(tmpDir);
+
+  try {
+    await assert.rejects(
+      () => verifyPdfFidelity({
+        candidatePdf: paths.candidatePdf,
+        compareText: true,
+        env: toolEnv(paths),
+        execFileAsync: fakePoppler({ changedCandidate: false }),
+        outputDir: paths.outputDir,
+        referencePdf: paths.referencePdf,
+      }),
+      /Missing required tool: pdftotext/
+    );
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("normalizes extracted text before comparing visually equivalent CJK characters", async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "scconvert-pdf-fidelity-"));
+  const paths = await makeFixturePaths(tmpDir);
+
+  await writeFile(paths.pdftotext, "");
+  await fs.chmod(paths.pdftotext, 0o755);
+
+  try {
+    await verifyPdfFidelity({
+      candidatePdf: paths.candidatePdf,
+      compareText: true,
+      env: {
+        ...toolEnv(paths),
+        PDFTOTEXT: paths.pdftotext,
+      },
+      execFileAsync: fakePoppler({
+        changedCandidate: false,
+        candidateText: "天下之所可畏者 唯民而已\n",
+        referenceText: "天下之所可畏者 唯⺠⽽已\n",
+      }),
+      outputDir: paths.outputDir,
+      referencePdf: paths.referencePdf,
+    });
+
+    const report = await fs.readFile(path.join(paths.outputDir, "report.txt"), "utf8");
+    assert.match(report, /PASS extracted text/);
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
 async function makeFixturePaths(tmpDir) {
   const binDir = path.join(tmpDir, "bin");
   const referencePdf = path.join(tmpDir, "reference.pdf");
@@ -74,6 +126,7 @@ async function makeFixturePaths(tmpDir) {
     candidatePdf,
     outputDir: path.join(tmpDir, "report"),
     pdfinfo: path.join(binDir, "pdfinfo"),
+    pdftotext: path.join(binDir, "pdftotext"),
     pdftoppm: path.join(binDir, "pdftoppm"),
     referencePdf,
   };
@@ -96,7 +149,11 @@ function toolEnv(paths) {
   };
 }
 
-function fakePoppler({ changedCandidate }) {
+function fakePoppler({
+  candidateText = "same text\n",
+  changedCandidate,
+  referenceText = "same text\n",
+}) {
   return async (command, args) => {
     const toolName = path.basename(command);
 
@@ -112,6 +169,14 @@ function fakePoppler({ changedCandidate }) {
         `${outputPrefix}-01.ppm`,
         changedCandidate && isCandidate ? "changed" : "same"
       );
+      return { stdout: "" };
+    }
+
+    if (toolName === "pdftotext") {
+      const pdfPath = args[1];
+      const outputPath = args[2];
+      const isCandidate = path.basename(pdfPath) === "candidate.pdf";
+      await writeFile(outputPath, isCandidate ? candidateText : referenceText);
       return { stdout: "" };
     }
 

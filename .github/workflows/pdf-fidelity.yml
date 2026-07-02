@@ -125,7 +125,7 @@ jobs:
           path: cross-platform/build/mac-reference
 
       - name: Compare Windows packaged PDF against macOS packaged PDF
-        run: npm run verify:windows-fidelity -- --reference build/mac-reference/candidate.pdf
+        run: npm run verify:windows-fidelity -- --reference build/mac-reference/candidate.pdf --compare-text
 
       - name: Upload Windows fidelity report
         if: always()
