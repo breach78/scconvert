@@ -6,6 +6,10 @@ const { PAGE } = require("../core/layout-config");
 const BODY_TEXT_TOP_OFFSET = 0.08;
 const DISCLAIMER_LINE_HEIGHT = 10;
 const DISCLAIMER_TOP_ADJUSTMENT = -0.63;
+const KOREAN_BODY_TEXT_TOP_OFFSET = 0.24;
+const KOREAN_LEGAL_LINE_HEIGHT = 16;
+const KOREAN_LEGAL_TOP_ADJUSTMENT = 2.56;
+const KOREAN_PAGE_NUMBER_TOP_OFFSET = -16.76;
 const PAGE_NUMBER_TOP_OFFSET = -17.92;
 const SCENE_NUMBER_TOP_OFFSET = 0.145;
 
@@ -48,6 +52,11 @@ function drawItem(document, item) {
   const fontName = isBold(item) ? "bold" : "regular";
   document.font(fontName).fontSize(item.fontSize).fillColor("black");
 
+  if (item.className.includes("dialogue-name")) {
+    drawDialogueName(document, item);
+    return;
+  }
+
   if (item.className.includes("cover-disclaimer") || item.className.includes("korean-legal")) {
     drawDisclaimer(document, item);
     return;
@@ -73,17 +82,51 @@ function drawItem(document, item) {
   document.fillOpacity(1);
 }
 
+function drawDialogueName(document, item) {
+  const align = effectiveAlign(item);
+  const rawWidth = document.widthOfString(item.text);
+  const targetWidth = Math.min(rawWidth, item.width);
+  const scaleX = rawWidth > 0 ? targetWidth / rawWidth : 1;
+  const x = align === "right" ? item.x + item.width - targetWidth : item.x;
+  const point = drawPointForItem({ ...item, x }, { align: "left" });
+
+  applyTextOpacity(document, item);
+  document.save();
+  document.translate(point.x, point.y);
+  document.scale(scaleX, 1);
+  drawWords(document, item.text);
+  document.restore();
+  document.fillOpacity(1);
+}
+
+function drawWords(document, text) {
+  const words = String(text).split(/\s+/).filter(Boolean);
+  const spaceWidth = document.widthOfString(" ");
+  let cursorX = 0;
+
+  for (const word of words) {
+    document.text(word, cursorX, 0, { lineBreak: false });
+    cursorX += document.widthOfString(word) + spaceWidth;
+  }
+}
+
 function drawDisclaimer(document, item) {
   const lines = wrapTextLines(document, item.text, item.width);
+  const lineHeight = item.className.includes("korean-legal")
+    ? KOREAN_LEGAL_LINE_HEIGHT
+    : DISCLAIMER_LINE_HEIGHT;
+  const topAdjustment = item.className.includes("korean-legal")
+    ? KOREAN_LEGAL_TOP_ADJUSTMENT
+    : DISCLAIMER_TOP_ADJUSTMENT;
   const startY = PAGE.height
     - item.bottom
-    - (lines.length * DISCLAIMER_LINE_HEIGHT)
-    + DISCLAIMER_TOP_ADJUSTMENT;
+    - (lines.length * lineHeight)
+    + topAdjustment;
 
   lines.forEach((line, index) => {
     const lineWidth = document.widthOfString(line);
     const x = item.x + Math.max(0, (item.width - lineWidth) / 2);
-    document.text(line, x, startY + (index * DISCLAIMER_LINE_HEIGHT), {
+    document.text(line, x, startY + (index * lineHeight), {
       lineBreak: false,
     });
   });
@@ -192,8 +235,18 @@ function backgroundColorForChange(changeType) {
 }
 
 function textTopOffset(item) {
+  if (item.className.includes("korean-page-number")) {
+    return KOREAN_PAGE_NUMBER_TOP_OFFSET;
+  }
   if (item.className.includes("page-number")) {
     return PAGE_NUMBER_TOP_OFFSET;
+  }
+  if (
+    item.className.includes("korean-element") ||
+    item.className.includes("dialogue-name") ||
+    item.className.includes("dialogue-text")
+  ) {
+    return KOREAN_BODY_TEXT_TOP_OFFSET;
   }
   return item.className.includes("scene-number")
     ? SCENE_NUMBER_TOP_OFFSET

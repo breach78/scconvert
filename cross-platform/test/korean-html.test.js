@@ -48,7 +48,7 @@ test("renders Korean cover and body pages as positioned PDF HTML", () => {
   assert.match(html, /data-page-role="cover"/);
   assert.match(html, /data-page-number="1"/);
   assert.match(html, /data-page-number="2"/);
-  assert.match(html, /class="page-number"/);
+  assert.match(html, /class="page-number korean-page-number"/);
   assert.match(html, /data-element-type="coverTitle" style="[^"]*top: 252\.54pt/);
   assert.match(html, /class="korean-legal" style="[^"]*bottom: 85pt/);
   assert.match(html, />1\. INT\. 방 - 낮</);

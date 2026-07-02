@@ -3,6 +3,7 @@ const { planCenteredLayout } = require("../core/centered-layout");
 const { planKoreanLayout } = require("../core/korean-layout");
 const { createDefaultConfig } = require("../core/layout-config");
 const { renderChangedScenesOnly, renderElements } = require("../core/scenario-diff");
+const { balanceTrailingSingleWordLine } = require("../core/wrap-utils");
 const { renderCenteredHtml } = require("./centered-html");
 const { renderKoreanHtml } = require("./korean-html");
 
@@ -148,16 +149,13 @@ function createDomKoreanTextMeasurer(config) {
 
   return {
     measureBlock(block) {
+      const lineHeight = lineHeightForKoreanBlock(block, config, lineHeightCache);
       if (block.type === "dialogue") {
-        return Math.max(
-          lineHeightForKoreanBlock({ ...block, type: "character" }, config, lineHeightCache),
-          this.wrapLines({ ...block, text: block.dialogueText, width: block.textWidth }).reduce(
-            (sum, line) => sum + line.height,
-            0
-          )
-        );
+        const lines = wrapKoreanCharacters(context, block.dialogueText, block, config, adjustedWrapWidth(block.textWidth));
+        return swiftTextBlockHeight(lines.length, lineHeight);
       }
-      return this.wrapLines(block).reduce((sum, line) => sum + line.height, 0);
+      const lines = wrapKoreanCharacters(context, block.text ?? "", block, config, adjustedWrapWidth(block.width));
+      return swiftTextBlockHeight(lines.length, lineHeight);
     },
     wrapLines(block) {
       const text = block.text ?? "";
@@ -174,6 +172,15 @@ function createDomKoreanTextMeasurer(config) {
           continue;
         }
 
+        const splitWord = config.koreanCharacterAlignment === "right"
+          ? splitKoreanWordForRemainingWidth(context, line, word, block, config, wrapWidth)
+          : null;
+        if (splitWord) {
+          lines.push(`${line} ${splitWord.head}`);
+          line = splitWord.tail;
+          continue;
+        }
+
         lines.push(line);
         line = word;
       }
@@ -183,11 +190,69 @@ function createDomKoreanTextMeasurer(config) {
       }
 
       const height = lineHeightForKoreanBlock(block, config, lineHeightCache);
-      return (lines.length > 0 ? lines : [""]).flatMap((value) =>
+      return balanceTrailingSingleWordLine(lines.length > 0 ? lines : [""]).flatMap((value) =>
         splitLongKoreanLineIfNeeded(context, value, block, config, wrapWidth, height)
       );
     },
   };
+}
+
+function splitKoreanWordForRemainingWidth(context, line, word, block, config, width) {
+  if (!/^[가-힣]+$/.test(word) || [...word].length < 3) {
+    return null;
+  }
+
+  const characters = [...word];
+  let bestLength = 0;
+
+  for (let length = 2; length < characters.length; length += 1) {
+    const head = characters.slice(0, length).join("");
+    const candidate = `${line} ${head}`;
+    if (measureKoreanTextWidth(context, candidate, block, config) >= width) {
+      break;
+    }
+    bestLength = length;
+  }
+
+  if (bestLength < 2) {
+    return null;
+  }
+
+  if (characters.length - bestLength !== 1) {
+    return null;
+  }
+
+  return {
+    head: characters.slice(0, bestLength).join(""),
+    tail: characters.slice(bestLength).join(""),
+  };
+}
+
+function wrapKoreanCharacters(context, text, block, config, width) {
+  const value = text || "";
+  const lines = [];
+  let line = "";
+
+  for (const character of value) {
+    const candidate = `${line}${character}`;
+    if (line.length === 0 || measureKoreanTextWidth(context, candidate, block, config) < width) {
+      line = candidate;
+      continue;
+    }
+
+    lines.push(line);
+    line = character;
+  }
+
+  if (line.length > 0) {
+    lines.push(line);
+  }
+
+  return lines.length > 0 ? lines : [""];
+}
+
+function swiftTextBlockHeight(lineCount, lineHeight) {
+  return lineCount * lineHeight + Math.max(0, lineCount - 1) * 1.0;
 }
 
 function splitLongLineIfNeeded(context, text, element, config, width, height) {

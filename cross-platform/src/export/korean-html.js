@@ -120,7 +120,7 @@ function renderBodyPage(page, config, isLastPage) {
 
   if (page.number > 1) {
     body.push(tag("div", {
-      class: "page-number",
+      class: "page-number korean-page-number",
       style: style({
         left: `${roundPt(PAGE.width - KoreanLayout.pageNumberRight - 20.0)}pt`,
         top: `${roundPt(KoreanLayout.pageNumberTop)}pt`,

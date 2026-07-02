@@ -7,6 +7,7 @@ const {
   createDefaultConfig,
 } = require("../src/core/layout-config");
 const { planKoreanLayout } = require("../src/core/korean-layout");
+const { balanceTrailingSingleWordLine } = require("../src/core/wrap-utils");
 
 test("uses Swift Korean layout constants", () => {
   assert.equal(KoreanLayout.marginTop, 99.2);
@@ -86,6 +87,61 @@ test("combines Korean character and dialogue into one dialogue block", () => {
   assert.equal(layout.pages[0].items[0].nameX, KoreanLayout.characterLeftAligned);
   assert.equal(layout.pages[0].items[0].textX, KoreanLayout.dialogueIndent);
   assert.equal(layout.pages[0].items[0].dialogueText, "대사 하나 (작게) 대사 둘");
+});
+
+test("adds Korean line spacing only between wrapped lines", () => {
+  const layout = planKoreanLayout(
+    [
+      element("action", "wrapped action"),
+      element("action", "single action"),
+    ],
+    {
+      measurer: {
+        measureBlock(item) {
+          return item.text === "wrapped action" ? 35 : 17;
+        },
+        wrapLines(item) {
+          if (item.text === "wrapped action") {
+            return [
+              { text: "line 1", height: 17 },
+              { text: "line 2", height: 17 },
+              { text: "line 3", height: 17 },
+            ];
+          }
+          return [{ text: item.text, height: 17 }];
+        },
+      },
+    }
+  );
+
+  const [wrapped, single] = layout.pages[0].items;
+  assert.deepEqual(wrapped.lines.map((line) => line.height), [18, 18, 17]);
+  assert.equal(wrapped.height, 35);
+  assert.equal(single.top, KoreanLayout.marginTop + 35 + KoreanLayout.paragraphSpacing);
+  assert.equal(single.height, 17);
+});
+
+test("balances Korean wrapped lines when only one trailing word remains", () => {
+  assert.deepEqual(
+    balanceTrailingSingleWordLine([
+      "세 무리 모두 관군에",
+      "막혔다.",
+    ]),
+    [
+      "세 무리 모두",
+      "관군에 막혔다.",
+    ]
+  );
+  assert.deepEqual(
+    balanceTrailingSingleWordLine([
+      "그래 활빈당이란 걸",
+      "만들어.",
+    ]),
+    [
+      "그래 활빈당이란 걸",
+      "만들어.",
+    ]
+  );
 });
 
 test("splits long Korean action lines across pages", () => {

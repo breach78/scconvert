@@ -33,7 +33,7 @@ function planKoreanLayout(elements, options = {}) {
     const nextElementMinHeight = block.type === "sceneHeading"
       ? minimumProtectedHeightAfterScene(index + block.itemsConsumed, bodyElements, config, measurer)
       : 0;
-    const measurement = measureKoreanBlock(block, measurer);
+    const measurement = measureKoreanBlock(block, measurer, config);
     const height = measurement.height;
     const availableHeight = PAGE.height - KoreanLayout.marginBottom - state.cursorY - spacing;
 
@@ -181,7 +181,7 @@ function minimumProtectedHeightAfterScene(index, elements, config, measurer) {
   }
 
   const nextBlock = processKoreanElement(index, elements, null, config);
-  const nextHeight = measureKoreanBlock(nextBlock, measurer).height;
+  const nextHeight = measureKoreanBlock(nextBlock, measurer, config).height;
   const maxContentHeight = PAGE.height - KoreanLayout.marginTop - KoreanLayout.marginBottom;
   const minimumHeight = nextBlock.type === "action" && nextHeight > maxContentHeight
     ? (config.koreanFontSize ?? 11.0) * 2.4
@@ -208,7 +208,7 @@ function drawKoreanBlock(block, state, measurement) {
 
 function drawSplittableKoreanElement(block, state, lines) {
   for (const line of lines) {
-    const lineHeight = line.height + KoreanLayout.lineSpacing;
+    const lineHeight = line.height;
 
     if (state.cursorY + lineHeight > PAGE.height - KoreanLayout.marginBottom) {
       beginNewPage(state);
@@ -226,31 +226,38 @@ function drawSplittableKoreanElement(block, state, lines) {
   }
 }
 
-function measureKoreanBlock(block, measurer) {
+function measureKoreanBlock(block, measurer, config = createDefaultConfig({ formatType: "korean" })) {
   if (block.type === "dialogue") {
-    const nameLines = measurer.wrapLines({
+    const nameLines = applyKoreanLineAdvances(measurer.wrapLines({
       ...block,
       text: block.nameText,
       type: "character",
       width: block.nameWidth,
-    });
-    const dialogueLines = measurer.wrapLines({
+    }));
+    const dialogueLines = applyKoreanLineAdvances(measurer.wrapLines({
       ...block,
       text: block.dialogueText,
       width: block.textWidth,
-    });
+    }));
     return {
       dialogueLines,
-      height: Math.max(sumLineHeights(nameLines), sumLineHeights(dialogueLines)),
+      height: measurer.measureBlock(block),
       nameLines,
     };
   }
 
-  const lines = measurer.wrapLines(block);
+  const lines = applyKoreanLineAdvances(measurer.wrapLines(block));
   return {
-    height: sumLineHeights(lines),
+    height: measurer.measureBlock(block),
     lines,
   };
+}
+
+function applyKoreanLineAdvances(lines) {
+  return lines.map((line, index) => ({
+    ...line,
+    height: line.height + (index < lines.length - 1 ? KoreanLayout.lineSpacing : 0),
+  }));
 }
 
 function sumLineHeights(lines) {
