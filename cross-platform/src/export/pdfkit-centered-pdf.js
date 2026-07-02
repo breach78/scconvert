@@ -12,15 +12,30 @@ const KOREAN_LEGAL_TOP_ADJUSTMENT = 2.56;
 const KOREAN_PAGE_NUMBER_TOP_OFFSET = -16.76;
 const PAGE_NUMBER_TOP_OFFSET = -17.92;
 const SCENE_NUMBER_TOP_OFFSET = 0.145;
-const SWIFT_NAME_EXPANSION_EFFECT_LEFT = 0.895;
+const SWIFT_NAME_EXPANSION_EFFECT_LEFT = 0.896789;
 const SWIFT_NAME_EXPANSION_EFFECT_LEFT_MILD = 0.937;
-const SWIFT_NAME_EXPANSION_EFFECT_LEFT_PARENTHETICAL = 0.87;
-const SWIFT_NAME_EXPANSION_EFFECT_LEFT_PARENTHETICAL_WIDE = 0.824;
-const SWIFT_NAME_EXPANSION_EFFECT_LEFT_WIDE = 0.832;
-const SWIFT_CHARACTER_DESCRIPTION_NAME_EXPANSION_EFFECT_LEFT = 0.782;
-const SWIFT_NAME_EXPANSION_EFFECT_RIGHT = 0.925;
-const SWIFT_NAME_EXPANSION_EFFECT_RIGHT_WIDE = 0.917;
+const SWIFT_NAME_EXPANSION_EFFECT_LEFT_WIDE = 0.826816;
+const SWIFT_CHARACTER_DESCRIPTION_NAME_EXPANSION_EFFECT_LEFT = 0.781872;
+const SWIFT_NAME_EXPANSION_EFFECT_RIGHT = 0.925186;
+const SWIFT_NAME_EXPANSION_EFFECT_RIGHT_WIDE = 0.917064;
 const SWIFT_CHARACTER_DESCRIPTION_NAME_EXPANSION_EFFECT_RIGHT = 0.84775;
+const SWIFT_LEFT_PARENTHETICAL_INTERCEPT = 0.9586;
+const SWIFT_LEFT_PARENTHETICAL_SLOPE = 0.00397;
+const SWIFT_LEFT_MID_PARENTHETICAL_INTERCEPT = 0.95446;
+const SWIFT_LEFT_MID_PARENTHETICAL_SLOPE = 0.00379;
+const SWIFT_LEFT_SHORT_OS_CUE_INTERCEPT = 0.99027;
+const SWIFT_LEFT_SHORT_OS_CUE_SLOPE = 0.0063;
+const SWIFT_LEFT_SHORT_KOREAN_PARENTHETICAL_INTERCEPT = 0.9958;
+const SWIFT_LEFT_SHORT_KOREAN_PARENTHETICAL_SLOPE = 0.00668;
+const SWIFT_LEFT_WIDE_PARENTHETICAL_INTERCEPT = 0.9157125;
+const SWIFT_LEFT_WIDE_PARENTHETICAL_SLOPE = 0.00246;
+const SWIFT_LEFT_WIDE_OS_CUE_ADJUSTMENT = 0.000595;
+const SWIFT_LEFT_WIDE_VO_CUE_ADJUSTMENT = 0.000365;
+const SWIFT_RIGHT_PARENTHETICAL_INTERCEPT = 0.9792;
+const SWIFT_RIGHT_PARENTHETICAL_SLOPE = 0.00385;
+const SWIFT_RIGHT_OS_CUE_EFFECT = 0.929;
+const SWIFT_SMALL_LEFT_EXCESS_SLOPE = 0.0087;
+const SWIFT_SMALL_RIGHT_EXCESS_SLOPE = 0.00625;
 
 async function writeCenteredPdfFromHtml({
   html,
@@ -58,8 +73,13 @@ async function writeCenteredPdfFromHtml({
 }
 
 function drawingInstructionsForPage(items) {
+  const annotatedItems = items.map((item, index) => ({
+    ...item,
+    nextItemTopGap: nextItemTopGap(items, index),
+    nextItemType: items[index + 1]?.type ?? "",
+  }));
   const groups = new Map();
-  items.forEach((item, index) => {
+  annotatedItems.forEach((item, index) => {
     if (!isOverlappingDialogueText(item)) {
       return;
     }
@@ -82,7 +102,7 @@ function drawingInstructionsForPage(items) {
   }
 
   const instructions = [];
-  items.forEach((item, index) => {
+  annotatedItems.forEach((item, index) => {
     if (hiddenIndices.has(index)) {
       return;
     }
@@ -92,6 +112,14 @@ function drawingInstructionsForPage(items) {
     }
   });
   return instructions;
+}
+
+function nextItemTopGap(items, index) {
+  const next = items[index + 1];
+  if (items[index]?.top == null || next?.top == null) {
+    return null;
+  }
+  return next.top - items[index].top;
 }
 
 function isOverlappingDialogueText(item) {
@@ -140,6 +168,9 @@ function drawItem(document, item, invisibleText = false) {
 
   drawChangeBackground(document, item, point, textWidth);
   applyTextOpacity(document, item);
+  if (shouldDrawInvisibleSwiftClippedKoreanLine(item)) {
+    document.fillOpacity(0);
+  }
   document.text(text, point.x, point.y, textOptionsForItem(item, align));
   document.fillOpacity(1);
 }
@@ -190,8 +221,14 @@ function swiftNameExpansionEffect(align, rawWidth, targetWidth, text = "") {
     if (isKoreanCharacterDescriptionName(text)) {
       return SWIFT_CHARACTER_DESCRIPTION_NAME_EXPANSION_EFFECT_RIGHT;
     }
-    if (excessWidth < 2.0) {
-      return 1.0;
+    if (excessWidth < 5.0) {
+      return 1.0 - (excessWidth * SWIFT_SMALL_RIGHT_EXCESS_SLOPE);
+    }
+    if (isOsCue(text) && excessWidth < 15.0) {
+      return SWIFT_RIGHT_OS_CUE_EFFECT;
+    }
+    if (hasParentheticalCue(text) && excessWidth >= 15.0) {
+      return swiftRightParentheticalExpansionEffect(excessWidth);
     }
     return excessWidth >= 15.0
       ? SWIFT_NAME_EXPANSION_EFFECT_RIGHT_WIDE
@@ -200,12 +237,30 @@ function swiftNameExpansionEffect(align, rawWidth, targetWidth, text = "") {
   if (isKoreanCharacterDescriptionName(text)) {
     return SWIFT_CHARACTER_DESCRIPTION_NAME_EXPANSION_EFFECT_LEFT;
   }
+  if (excessWidth < 2.0) {
+    return 1.0 - (excessWidth * SWIFT_SMALL_LEFT_EXCESS_SLOPE);
+  }
   if (hasParentheticalCue(text)) {
+    if (isOsCue(text) && excessWidth < 15.0) {
+      return swiftShortOsCueExpansionEffect(excessWidth);
+    }
+    if (hasKoreanParentheticalCue(text) && excessWidth < 15.0) {
+      return swiftShortKoreanParentheticalExpansionEffect(excessWidth);
+    }
     if (excessWidth >= 30.0) {
-      return SWIFT_NAME_EXPANSION_EFFECT_LEFT_PARENTHETICAL_WIDE;
+      if (isOsCue(text)) {
+        return swiftWideOsCueExpansionEffect(excessWidth);
+      }
+      if (isVoiceOverCue(text)) {
+        return swiftWideVoiceOverExpansionEffect(excessWidth);
+      }
+      return swiftWideParentheticalExpansionEffect(excessWidth);
     }
     if (excessWidth >= 15.0) {
-      return SWIFT_NAME_EXPANSION_EFFECT_LEFT_PARENTHETICAL;
+      if (isVoiceOverCue(text) || hasKoreanParentheticalCue(text)) {
+        return swiftMidParentheticalExpansionEffect(excessWidth);
+      }
+      return swiftParentheticalExpansionEffect(excessWidth);
     }
   }
   if (excessWidth >= 30.0) {
@@ -216,12 +271,57 @@ function swiftNameExpansionEffect(align, rawWidth, targetWidth, text = "") {
     : SWIFT_NAME_EXPANSION_EFFECT_LEFT;
 }
 
+function swiftParentheticalExpansionEffect(excessWidth) {
+  return SWIFT_LEFT_PARENTHETICAL_INTERCEPT - (excessWidth * SWIFT_LEFT_PARENTHETICAL_SLOPE);
+}
+
+function swiftMidParentheticalExpansionEffect(excessWidth) {
+  return SWIFT_LEFT_MID_PARENTHETICAL_INTERCEPT - (excessWidth * SWIFT_LEFT_MID_PARENTHETICAL_SLOPE);
+}
+
+function swiftWideParentheticalExpansionEffect(excessWidth) {
+  return SWIFT_LEFT_WIDE_PARENTHETICAL_INTERCEPT - (excessWidth * SWIFT_LEFT_WIDE_PARENTHETICAL_SLOPE);
+}
+
+function swiftWideVoiceOverExpansionEffect(excessWidth) {
+  return swiftWideParentheticalExpansionEffect(excessWidth) + SWIFT_LEFT_WIDE_VO_CUE_ADJUSTMENT;
+}
+
+function swiftWideOsCueExpansionEffect(excessWidth) {
+  return swiftWideParentheticalExpansionEffect(excessWidth) + SWIFT_LEFT_WIDE_OS_CUE_ADJUSTMENT;
+}
+
+function swiftShortOsCueExpansionEffect(excessWidth) {
+  return SWIFT_LEFT_SHORT_OS_CUE_INTERCEPT - (excessWidth * SWIFT_LEFT_SHORT_OS_CUE_SLOPE);
+}
+
+function swiftShortKoreanParentheticalExpansionEffect(excessWidth) {
+  return SWIFT_LEFT_SHORT_KOREAN_PARENTHETICAL_INTERCEPT -
+    (excessWidth * SWIFT_LEFT_SHORT_KOREAN_PARENTHETICAL_SLOPE);
+}
+
+function swiftRightParentheticalExpansionEffect(excessWidth) {
+  return SWIFT_RIGHT_PARENTHETICAL_INTERCEPT - (excessWidth * SWIFT_RIGHT_PARENTHETICAL_SLOPE);
+}
+
 function isKoreanCharacterDescriptionName(text) {
   return /\([0-9]+대,\s*[남녀]\)$/.test(String(text).trim());
 }
 
 function hasParentheticalCue(text) {
   return /\([^)]+\)$/.test(String(text).trim());
+}
+
+function hasKoreanParentheticalCue(text) {
+  return /\([^)]*[가-힣][^)]*\)$/.test(String(text).trim());
+}
+
+function isOsCue(text) {
+  return /\(O\.S\)$/i.test(String(text).trim());
+}
+
+function isVoiceOverCue(text) {
+  return /\(V\.O\)$/i.test(String(text).trim());
 }
 
 function drawWords(document, text) {
@@ -348,6 +448,29 @@ function applyTextOpacity(document, item) {
 
 function textOpacityForChange(changeType, itemChangeType) {
   return changeType === "deleted" || itemChangeType === "deleted" ? 0.35 : 1;
+}
+
+function shouldDrawInvisibleSwiftClippedKoreanLine(item) {
+  if (
+    !isKoreanBodyTextLine(item) ||
+    !/^\S+[.!?]$/.test(String(item.text ?? ""))
+  ) {
+    return false;
+  }
+
+  if (item.nextItemTopGap != null && item.nextItemTopGap < item.height) {
+    return true;
+  }
+
+  return item.type === "action" &&
+    item.nextItemType === "sceneHeading" &&
+    item.nextItemTopGap != null &&
+    item.nextItemTopGap < 35.0;
+}
+
+function isKoreanBodyTextLine(item) {
+  return (item.type === "action" && item.className.includes("korean-element")) ||
+    item.className.includes("dialogue-text");
 }
 
 function backgroundColorForChange(changeType) {

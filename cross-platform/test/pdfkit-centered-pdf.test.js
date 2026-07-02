@@ -116,19 +116,29 @@ test("maps Korean PDF CJK compatibility text without changing centered output", 
 test("uses the Swift compression effect for Korean character description names", () => {
   assert.equal(
     swiftNameExpansionEffect("left", 114.84, 55.8, "영상 이덕형 (60대, 남)"),
-    0.782
+    0.781872
   );
   assert.equal(
     swiftNameExpansionEffect("right", 114.84, 75.8, "영상 이덕형 (60대, 남)"),
     0.84775
   );
-  assert.equal(
-    swiftNameExpansionEffect("left", 64.24, 55.8, "파발 2 (O.S)"),
-    0.937
+  assert.ok(
+    Math.abs(swiftNameExpansionEffect("left", 64.24, 55.8, "파발 2 (O.S)") - 0.937098) < 0.0000001
   );
-  assert.equal(
-    swiftNameExpansionEffect("left", 78.98, 55.8, "짚신 상인 (V.O)"),
-    0.87
+  assert.ok(
+    Math.abs(swiftNameExpansionEffect("left", 67.1, 55.8, "창감 (책임자)") - 0.920316) < 0.0000001
+  );
+  assert.ok(
+    Math.abs(swiftNameExpansionEffect("right", 92.84, 75.8, "허균 (길이 목소리)") - 0.913596) < 0.0000001
+  );
+  assert.ok(
+    Math.abs(swiftNameExpansionEffect("left", 78.98, 55.8, "짚신 상인 (V.O)") - 0.8666078) < 0.0000001
+  );
+  assert.ok(
+    Math.abs(swiftNameExpansionEffect("left", 56.98, 55.8, "짚신 상인 1") - 0.989734) < 0.0000001
+  );
+  assert.ok(
+    Math.abs(swiftNameExpansionEffect("right", 78.98, 75.8, "짚신 상인 (V.O)") - 0.980125) < 0.0000001
   );
 });
 
