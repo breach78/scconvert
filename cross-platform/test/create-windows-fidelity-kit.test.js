@@ -7,6 +7,7 @@ const test = require("node:test");
 const {
   createWindowsFidelityKit,
   kitPaths,
+  verifyKitBatchContent,
   verifyKitScriptContent,
   windowsZipName,
 } = require("../scripts/create-windows-fidelity-kit");
@@ -36,6 +37,7 @@ test("builds a Windows fidelity kit from existing reference and zip files", asyn
     assert.equal(await fs.readFile(result.referencePdf, "utf8"), "reference");
     assert.equal(await fs.readFile(result.windowsZip, "utf8"), "zip");
     assert.equal(await fs.readFile(result.verifyPdfScript, "utf8"), "verifier");
+    assert.match(await fs.readFile(result.verifyKitBatch, "utf8"), /ExecutionPolicy Bypass/);
     const manifest = JSON.parse(await fs.readFile(result.manifest, "utf8"));
     assert.deepEqual(
       manifest.files.map((file) => file.path),
@@ -62,7 +64,17 @@ test("uses stable kit paths and Windows zip name", () => {
   assert.equal(paths.manifest, "/tmp/kit/manifest.json");
   assert.equal(paths.sample, "/tmp/kit/sample.md");
   assert.equal(paths.referencePdf, "/tmp/kit/reference.pdf");
+  assert.equal(paths.verifyKitBatch, "/tmp/kit/verify-kit.cmd");
   assert.equal(paths.windowsZip, "/tmp/kit/Scenario Converter-0.1.0-win.zip");
+});
+
+test("Windows command launcher runs the PowerShell verifier with execution policy bypass", () => {
+  const script = verifyKitBatchContent();
+
+  assert.match(script, /powershell\.exe/);
+  assert.match(script, /-ExecutionPolicy Bypass/);
+  assert.match(script, /verify-kit\.ps1/);
+  assert.match(script, /windows-fidelity-console\.log/);
 });
 
 test("PowerShell verifier exports the sample and compares the candidate", () => {

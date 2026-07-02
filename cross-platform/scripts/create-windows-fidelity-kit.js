@@ -28,6 +28,7 @@ async function createWindowsFidelityKit(options = {}) {
   await fs.copyFile(windowsZip, paths.windowsZip);
   await fs.copyFile(path.join(cwd, "scripts", "verify-pdf-fidelity.js"), paths.verifyPdfScript);
   await fs.writeFile(paths.manifest, await kitManifest({ paths, version }), "utf8");
+  await fs.writeFile(paths.verifyKitBatch, verifyKitBatchContent(), "utf8");
   await fs.writeFile(paths.verifyKitScript, verifyKitScriptContent(), "utf8");
   await fs.writeFile(paths.readme, kitReadme({ version }), "utf8");
 
@@ -41,6 +42,7 @@ function kitPaths({ outputDir, version }) {
     readme: path.join(outputDir, "README.txt"),
     referencePdf: path.join(outputDir, "reference.pdf"),
     sample: path.join(outputDir, "sample.md"),
+    verifyKitBatch: path.join(outputDir, "verify-kit.cmd"),
     verifyKitScript: path.join(outputDir, "verify-kit.ps1"),
     verifyPdfScript: path.join(outputDir, "verify-pdf-fidelity.js"),
     windowsZip: path.join(outputDir, windowsZipName(version)),
@@ -87,6 +89,19 @@ async function createMacReferencePdf({ cwd, sample }) {
     sample,
   });
   return result.candidate;
+}
+
+function verifyKitBatchContent() {
+  return `@echo off
+setlocal
+cd /d "%~dp0"
+set "LOG=%~dp0windows-fidelity-console.log"
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0verify-kit.ps1" %* > "%LOG%" 2>&1
+set "EXITCODE=%ERRORLEVEL%"
+type "%LOG%"
+exit /b %EXITCODE%
+`;
 }
 
 function verifyKitScriptContent() {
@@ -365,6 +380,9 @@ Run in PowerShell from this directory:
 
   .\\verify-kit.ps1
 
+Or double-click verify-kit.cmd. It runs the PowerShell verifier with execution
+policy bypass and writes windows-fidelity-console.log.
+
 The script expands ${windowsZipName(version)} into .\\app, exports sample.md to
 candidate.pdf, then compares candidate.pdf against reference.pdf. It also checks
 manifest.json before export so the sample, reference PDF, app zip, and verifier
@@ -418,6 +436,7 @@ if (require.main === module) {
 module.exports = {
   createWindowsFidelityKit,
   kitPaths,
+  verifyKitBatchContent,
   verifyKitScriptContent,
   windowsZipName,
 };
