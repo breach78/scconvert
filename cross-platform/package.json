@@ -14,6 +14,7 @@
     "pack:win": "npm run prepare:assets && electron-builder --win dir --x64",
     "prepare:assets": "npm run prepare:fonts",
     "prepare:fonts": "node scripts/prepare-fonts.js",
+    "restore:ci-fonts": "node scripts/restore-fonts-from-env.js",
     "start": "electron .",
     "test": "node --test",
     "verify:packaged": "node scripts/verify-packaged-export.js",

@@ -1,0 +1,136 @@
+name: PDF Fidelity
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24"
+  SCONVERT_FONT_DIR: ${{ github.workspace }}/cross-platform/build/ci-fonts
+
+defaults:
+  run:
+    working-directory: cross-platform
+
+jobs:
+  mac-reference:
+    name: macOS packaged reference
+    runs-on: macos-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: cross-platform/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Poppler
+        run: |
+          brew update
+          brew install poppler
+          pdftoppm -h
+
+      - name: Restore CI fonts
+        run: npm run restore:ci-fonts
+        env:
+          SCONVERT_REGULAR_FONT_URL: ${{ secrets.SCONVERT_REGULAR_FONT_URL }}
+          SCONVERT_BOLD_FONT_URL: ${{ secrets.SCONVERT_BOLD_FONT_URL }}
+          SCONVERT_REGULAR_FONT_SHA256: ${{ secrets.SCONVERT_REGULAR_FONT_SHA256 }}
+          SCONVERT_BOLD_FONT_SHA256: ${{ secrets.SCONVERT_BOLD_FONT_SHA256 }}
+
+      - name: Run tests
+        run: npm test
+
+      - name: Package macOS app
+        run: npm run pack:mac
+
+      - name: Verify macOS packaged PDF
+        run: npm run verify:packaged -- --sample fixtures/gildong-10.1.5-final.md --output-dir build/mac-fidelity
+
+      - name: Upload macOS reference PDF
+        uses: actions/upload-artifact@v7
+        with:
+          name: mac-reference-pdf
+          path: cross-platform/build/mac-fidelity/candidate.pdf
+
+      - name: Upload macOS fidelity report
+        uses: actions/upload-artifact@v7
+        with:
+          name: mac-fidelity-report
+          path: cross-platform/build/mac-fidelity/report
+
+  windows-fidelity:
+    name: Windows packaged fidelity
+    runs-on: windows-latest
+    needs: mac-reference
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: cross-platform/package-lock.json
+
+      - name: Install Poppler
+        shell: pwsh
+        run: |
+          choco install poppler -y --no-progress
+          "C:\ProgramData\chocolatey\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          pdftoppm -h
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Restore CI fonts
+        run: npm run restore:ci-fonts
+        env:
+          SCONVERT_REGULAR_FONT_URL: ${{ secrets.SCONVERT_REGULAR_FONT_URL }}
+          SCONVERT_BOLD_FONT_URL: ${{ secrets.SCONVERT_BOLD_FONT_URL }}
+          SCONVERT_REGULAR_FONT_SHA256: ${{ secrets.SCONVERT_REGULAR_FONT_SHA256 }}
+          SCONVERT_BOLD_FONT_SHA256: ${{ secrets.SCONVERT_BOLD_FONT_SHA256 }}
+
+      - name: Run tests
+        run: npm test
+
+      - name: Package Windows app
+        run: npm run dist:win
+
+      - name: Verify Windows package contents
+        run: npm run verify:win-package
+
+      - name: Download macOS reference PDF
+        uses: actions/download-artifact@v8
+        with:
+          name: mac-reference-pdf
+          path: cross-platform/build/mac-reference
+
+      - name: Compare Windows packaged PDF against macOS packaged PDF
+        run: npm run verify:packaged -- --sample fixtures/gildong-10.1.5-final.md --reference build/mac-reference/candidate.pdf --output-dir build/windows-fidelity --app "dist/win-unpacked/Scenario Converter.exe"
+
+      - name: Upload Windows fidelity report
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-fidelity-report
+          path: cross-platform/build/windows-fidelity/report
+
+      - name: Upload Windows candidate PDF
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-candidate-pdf
+          path: cross-platform/build/windows-fidelity/candidate.pdf

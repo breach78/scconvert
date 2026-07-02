@@ -14,7 +14,7 @@ The target runtime is Electron, not Tauri. The output contract is stricter than 
 
 1. Keep the current Swift app as the oracle renderer.
 2. Generate reference PDFs from fixed fixtures.
-3. Build the Electron renderer until candidate PDFs match the references with `scripts/verify-pdf-fidelity.sh`.
+3. Build the Electron renderer until candidate PDFs match the references with `scripts/verify-pdf-fidelity.js`.
 4. Only after the renderer matches, add editor UI and packaging.
 
 Do not tune visible output by eye. Use the fidelity script.
@@ -26,7 +26,21 @@ Do not tune visible output by eye. Use the fidelity script.
 ## Fidelity Check
 
 ```bash
-bash cross-platform/scripts/verify-pdf-fidelity.sh reference.pdf candidate.pdf
+npm --prefix cross-platform run verify:pdf -- reference.pdf candidate.pdf
 ```
 
 The script rasterizes both PDFs and compares every rendered page. It exits non-zero on any pixel difference.
+
+## Cross-Platform CI Gate
+
+The GitHub Actions workflow in `.github/workflows/pdf-fidelity.yml` builds a macOS packaged reference PDF, builds the Windows packaged app, exports the same fixture from the Windows executable, and compares the two PDFs pixel-by-pixel.
+
+The workflow expects private URL secrets for the exact centered PDF fonts:
+
+- `SCONVERT_REGULAR_FONT_URL`
+- `SCONVERT_BOLD_FONT_URL`
+
+For stronger verification, also set:
+
+- `SCONVERT_REGULAR_FONT_SHA256`
+- `SCONVERT_BOLD_FONT_SHA256`
