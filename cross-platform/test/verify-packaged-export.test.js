@@ -3,6 +3,7 @@ const test = require("node:test");
 const {
   defaultPackagedAppExecutable,
   parseVerifyArgs,
+  readPositiveIntegerOption,
 } = require("../scripts/verify-packaged-export");
 
 test("parses packaged export verification options", () => {
@@ -20,6 +21,8 @@ test("parses packaged export verification options", () => {
     "--app",
     "Scenario Converter",
     "--compare-text",
+    "--timeout-ms",
+    "9000",
   ]);
 
   assert.equal(options.sample, "sample.md");
@@ -28,6 +31,14 @@ test("parses packaged export verification options", () => {
   assert.equal(options.reportDir, "report");
   assert.equal(options.app, "Scenario Converter");
   assert.equal(options.compareText, true);
+  assert.equal(options.timeoutMs, 9000);
+});
+
+test("rejects invalid packaged export timeout values", () => {
+  assert.throws(
+    () => readPositiveIntegerOption(["node", "script", "--timeout-ms", "0"], "--timeout-ms", null),
+    /--timeout-ms must be a positive integer/
+  );
 });
 
 test("defaults to the macOS arm64 packaged app executable", () => {

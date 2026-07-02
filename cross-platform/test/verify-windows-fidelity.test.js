@@ -19,6 +19,8 @@ test("parses Windows fidelity verification options", () => {
     "--output-dir",
     "report",
     "--compare-text",
+    "--timeout-ms",
+    "120000",
   ]);
 
   assert.equal(options.reference, "reference.pdf");
@@ -26,6 +28,7 @@ test("parses Windows fidelity verification options", () => {
   assert.equal(options.app, "dist/win-unpacked/App.exe");
   assert.equal(options.outputDir, "report");
   assert.equal(options.compareText, true);
+  assert.equal(options.timeoutMs, 120000);
 });
 
 test("defaults to the Windows packaged executable", () => {

@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 const path = require("node:path");
-const { verifyPackagedExport } = require("./verify-packaged-export");
+const {
+  readPositiveIntegerOption,
+  verifyPackagedExport,
+} = require("./verify-packaged-export");
 
 const DEFAULT_WINDOWS_APP = path.join("dist", "win-unpacked", "Scenario Converter.exe");
 
@@ -18,6 +21,7 @@ async function verifyWindowsFidelity(options = {}) {
     outputDir: options.outputDir ?? "build/windows-fidelity",
     reference: options.reference,
     sample: options.sample ?? "fixtures/gildong-10.1.5-final.md",
+    timeoutMs: options.timeoutMs,
   });
 }
 
@@ -29,6 +33,7 @@ function parseWindowsFidelityArgs(argv) {
     outputDir: readOption(argv, "--output-dir", "build/windows-fidelity"),
     reference: readOption(argv, "--reference", null),
     sample: readOption(argv, "--sample", "fixtures/gildong-10.1.5-final.md"),
+    timeoutMs: readPositiveIntegerOption(argv, "--timeout-ms", null),
   };
 }
 

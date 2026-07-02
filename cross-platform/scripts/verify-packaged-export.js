@@ -7,6 +7,7 @@ const { verifyPdfFidelity } = require("./verify-pdf-fidelity");
 
 const execFileAsync = promisify(execFile);
 const PRODUCT_NAME = "Scenario Converter";
+const DEFAULT_EXPORT_TIMEOUT_MS = 300000;
 
 async function verifyPackagedExport(options = {}) {
   const cwd = options.cwd ?? path.resolve(__dirname, "..");
@@ -20,15 +21,16 @@ async function verifyPackagedExport(options = {}) {
     options.app ?? defaultPackagedAppExecutable({ cwd, platform: process.platform, arch: process.arch })
   );
   const format = options.format ?? "centered";
+  const timeoutMs = readExportTimeoutMs(options.timeoutMs, process.env);
 
   await fs.access(app);
   await fs.mkdir(outputDir, { recursive: true });
 
   if (!options.reference) {
-    await exportWithDevelopmentApp({ cwd, format, outputPath: reference, sample });
+    await exportWithDevelopmentApp({ cwd, format, outputPath: reference, sample, timeoutMs });
   }
 
-  await exportWithPackagedApp({ app, cwd, format, outputPath: candidate, sample });
+  await exportWithPackagedApp({ app, cwd, format, outputPath: candidate, sample, timeoutMs });
   await comparePdfs({
     candidate,
     cwd,
@@ -55,6 +57,7 @@ function parseVerifyArgs(argv) {
     reference: readOption(argv, "--reference", null),
     reportDir: readOption(argv, "--report-dir", null),
     sample: readOption(argv, "--sample", null),
+    timeoutMs: readPositiveIntegerOption(argv, "--timeout-ms", null),
   };
 }
 
@@ -64,6 +67,32 @@ function readOption(argv, name, fallback) {
     return fallback;
   }
   return argv[index + 1] ?? fallback;
+}
+
+function readPositiveIntegerOption(argv, name, fallback) {
+  const value = readOption(argv, name, fallback);
+  if (value === null || value === undefined) {
+    return fallback;
+  }
+  return parsePositiveInteger(value, name);
+}
+
+function readExportTimeoutMs(value, env) {
+  if (value !== null && value !== undefined) {
+    return parsePositiveInteger(value, "timeoutMs");
+  }
+  return parsePositiveInteger(
+    env.SCONVERT_EXPORT_TIMEOUT_MS ?? DEFAULT_EXPORT_TIMEOUT_MS,
+    "SCONVERT_EXPORT_TIMEOUT_MS"
+  );
+}
+
+function parsePositiveInteger(value, name) {
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    throw new Error(`${name} must be a positive integer`);
+  }
+  return parsed;
 }
 
 function defaultPackagedAppExecutable({
@@ -83,7 +112,7 @@ function defaultPackagedAppExecutable({
   return path.join(cwd, "dist", "linux-unpacked", productName);
 }
 
-async function exportWithDevelopmentApp({ cwd, format, outputPath, sample }) {
+async function exportWithDevelopmentApp({ cwd, format, outputPath, sample, timeoutMs }) {
   const electronBin = process.platform === "win32"
     ? path.join(cwd, "node_modules", ".bin", "electron.cmd")
     : path.join(cwd, "node_modules", ".bin", "electron");
@@ -95,10 +124,10 @@ async function exportWithDevelopmentApp({ cwd, format, outputPath, sample }) {
     outputPath,
     "--format",
     format,
-  ], { cwd });
+  ], { cwd, timeout: timeoutMs });
 }
 
-async function exportWithPackagedApp({ app, cwd, format, outputPath, sample }) {
+async function exportWithPackagedApp({ app, cwd, format, outputPath, sample, timeoutMs }) {
   await fs.mkdir(path.dirname(outputPath), { recursive: true });
   await execFileAsync(app, [
     "--export-pdf",
@@ -112,6 +141,7 @@ async function exportWithPackagedApp({ app, cwd, format, outputPath, sample }) {
       ...process.env,
       SCONVERT_DISABLE_NATIVE_HELPER: "1",
     },
+    timeout: timeoutMs,
   });
 }
 
@@ -141,7 +171,9 @@ if (require.main === module) {
 }
 
 module.exports = {
+  DEFAULT_EXPORT_TIMEOUT_MS,
   defaultPackagedAppExecutable,
   parseVerifyArgs,
+  readPositiveIntegerOption,
   verifyPackagedExport,
 };
