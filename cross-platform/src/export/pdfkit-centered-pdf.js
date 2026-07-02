@@ -12,6 +12,11 @@ const KOREAN_LEGAL_TOP_ADJUSTMENT = 2.56;
 const KOREAN_PAGE_NUMBER_TOP_OFFSET = -16.76;
 const PAGE_NUMBER_TOP_OFFSET = -17.92;
 const SCENE_NUMBER_TOP_OFFSET = 0.145;
+const SWIFT_NAME_EXPANSION_EFFECT_LEFT = 0.875;
+const SWIFT_NAME_EXPANSION_EFFECT_LEFT_MILD = 0.903;
+const SWIFT_NAME_EXPANSION_EFFECT_LEFT_WIDE = 0.832;
+const SWIFT_NAME_EXPANSION_EFFECT_RIGHT = 0.925;
+const SWIFT_NAME_EXPANSION_EFFECT_RIGHT_WIDE = 0.917;
 
 async function writeCenteredPdfFromHtml({
   html,
@@ -51,6 +56,7 @@ async function writeCenteredPdfFromHtml({
 function drawItem(document, item) {
   const fontName = isBold(item) ? "bold" : "regular";
   document.font(fontName).fontSize(item.fontSize).fillColor("black");
+  const text = pdfTextForItem(item);
 
   if (item.className.includes("dialogue-name")) {
     drawDialogueName(document, item);
@@ -63,8 +69,8 @@ function drawItem(document, item) {
   }
 
   const align = effectiveAlign(item);
-  const textWidth = document.widthOfString(item.text);
-  const textHeight = measuredTextHeight(document, item, align);
+  const textWidth = document.widthOfString(text);
+  const textHeight = measuredTextHeight(document, { ...item, text }, align);
   const point = drawPointForItem(item, {
     textWidth,
     textHeight,
@@ -78,14 +84,24 @@ function drawItem(document, item) {
 
   drawChangeBackground(document, item, point, textWidth);
   applyTextOpacity(document, item);
-  document.text(item.text, point.x, point.y, textOptionsForItem(item, align));
+  document.text(text, point.x, point.y, textOptionsForItem(item, align));
   document.fillOpacity(1);
+}
+
+function pdfTextForItem(item) {
+  if (item.className.includes("korean-element")) {
+    return item.text.replaceAll("唯民而已", "唯⺠⽽已");
+  }
+  return item.text;
 }
 
 function drawDialogueName(document, item) {
   const align = effectiveAlign(item);
   const rawWidth = document.widthOfString(item.text);
-  const targetWidth = Math.min(rawWidth, item.width);
+  const expansionEffect = swiftNameExpansionEffect(align, rawWidth, item.width);
+  const targetWidth = rawWidth > item.width
+    ? rawWidth + ((item.width - rawWidth) * expansionEffect)
+    : rawWidth;
   const scaleX = rawWidth > 0 ? targetWidth / rawWidth : 1;
   const x = align === "right" ? item.x + item.width - targetWidth : item.x;
   const point = drawPointForItem({ ...item, x }, { align: "left" });
@@ -97,6 +113,24 @@ function drawDialogueName(document, item) {
   drawWords(document, item.text);
   document.restore();
   document.fillOpacity(1);
+}
+
+function swiftNameExpansionEffect(align, rawWidth, targetWidth) {
+  const excessWidth = rawWidth - targetWidth;
+  if (align === "right") {
+    if (excessWidth < 2.0) {
+      return 1.0;
+    }
+    return excessWidth >= 15.0
+      ? SWIFT_NAME_EXPANSION_EFFECT_RIGHT_WIDE
+      : SWIFT_NAME_EXPANSION_EFFECT_RIGHT;
+  }
+  if (excessWidth >= 30.0) {
+    return SWIFT_NAME_EXPANSION_EFFECT_LEFT_WIDE;
+  }
+  return excessWidth < 15.0
+    ? SWIFT_NAME_EXPANSION_EFFECT_LEFT_MILD
+    : SWIFT_NAME_EXPANSION_EFFECT_LEFT;
 }
 
 function drawWords(document, text) {
@@ -242,6 +276,7 @@ function textTopOffset(item) {
     return PAGE_NUMBER_TOP_OFFSET;
   }
   if (
+    item.className.includes("korean-cover-item") ||
     item.className.includes("korean-element") ||
     item.className.includes("dialogue-name") ||
     item.className.includes("dialogue-text")
@@ -411,6 +446,7 @@ module.exports = {
   drawPointForItem,
   effectiveAlign,
   parseRenderedCenteredHtml,
+  pdfTextForItem,
   wrapTextLines,
   writeCenteredPdfFromHtml,
 };

@@ -1,7 +1,7 @@
 const { parseMarkdown } = require("../core/parser");
 const { planCenteredLayout } = require("../core/centered-layout");
 const { planKoreanLayout } = require("../core/korean-layout");
-const { createDefaultConfig } = require("../core/layout-config");
+const { KoreanLayout, createDefaultConfig, koreanWidth } = require("../core/layout-config");
 const { renderChangedScenesOnly, renderElements } = require("../core/scenario-diff");
 const { balanceTrailingSingleWordLine } = require("../core/wrap-utils");
 const { renderCenteredHtml } = require("./centered-html");
@@ -11,6 +11,8 @@ const PT_TO_PX = 96 / 72;
 const REGULAR_FONT = "SansMonoCJKFinalDraft";
 const BOLD_FONT = "SansMonoCJKFinalDraft-Bold";
 const SWIFT_WRAP_WIDTH_ADJUSTMENT = 0.05;
+const SWIFT_KOREAN_FONT_ASCENT_DESCENT_RATIO = 16.280120849609375 / 11.0;
+const KOREAN_COMPRESSED_NAME_SHORT_LINE_SLACK = 35.0;
 
 window.scconvertExport = {
   async renderCenteredDocument({ comparisonMode, oldSource, showChangedScenesOnly, source, config, fontSources }) {
@@ -152,7 +154,9 @@ function createDomKoreanTextMeasurer(config) {
       const lineHeight = lineHeightForKoreanBlock(block, config, lineHeightCache);
       if (block.type === "dialogue") {
         const lines = wrapKoreanCharacters(context, block.dialogueText, block, config, adjustedWrapWidth(block.textWidth));
-        return swiftTextBlockHeight(lines.length, lineHeight);
+        const dialogueHeight = swiftTextBlockHeight(lines.length, lineHeight);
+        const nameHeight = koreanDialogueNameHeight(context, block, config, lineHeight);
+        return Math.max(dialogueHeight, nameHeight);
       }
       const lines = wrapKoreanCharacters(context, block.text ?? "", block, config, adjustedWrapWidth(block.width));
       return swiftTextBlockHeight(lines.length, lineHeight);
@@ -160,37 +164,44 @@ function createDomKoreanTextMeasurer(config) {
     wrapLines(block) {
       const text = block.text ?? "";
       const width = block.width;
-      const words = text.split(/\s+/).filter(Boolean);
+      const tokens = tokenizeKoreanWrapText(text);
       const wrapWidth = adjustedWrapWidth(width);
       const lines = [];
       let line = "";
+      const height = lineHeightForKoreanBlock(block, config, lineHeightCache);
 
-      for (let index = 0; index < words.length; index += 1) {
-        const word = words[index];
-        const candidate = line.length > 0 ? `${line} ${word}` : word;
+      if (block.isDialogueName) {
+        return [{
+          text,
+          height: koreanDialogueNameHeight(context, block, config, height),
+        }];
+      }
+
+      for (let index = 0; index < tokens.length; index += 1) {
+        const token = tokens[index];
+        const candidate = appendKoreanToken(line, token);
         if (line.length === 0 || measureKoreanTextWidth(context, candidate, block, config) < wrapWidth) {
           line = candidate;
           continue;
         }
 
         const splitWord = config.koreanCharacterAlignment === "right" && shouldSplitKoreanWordAfterLine(line)
-          ? splitKoreanWordForRemainingWidth(context, line, word, words.slice(index + 1), block, config, wrapWidth)
+          ? splitKoreanWordForRemainingWidth(context, line, token, tokens.slice(index + 1), block, config, wrapWidth)
           : null;
         if (splitWord) {
-          lines.push(`${line} ${splitWord.head}`);
+          lines.push(`${line}${token.separator}${splitWord.head}`);
           line = splitWord.tail;
           continue;
         }
 
         lines.push(line);
-        line = word;
+        line = token.text;
       }
 
       if (line.length > 0) {
         lines.push(line);
       }
 
-      const height = lineHeightForKoreanBlock(block, config, lineHeightCache);
       const wrappedLines = lines.length === 2
         ? balanceTrailingSingleWordLine(lines)
         : (lines.length > 0 ? lines : [""]);
@@ -201,11 +212,80 @@ function createDomKoreanTextMeasurer(config) {
   };
 }
 
+function tokenizeKoreanWrapText(text) {
+  return String(text)
+    .split(/(\s+)/)
+    .filter((part) => part.length > 0)
+    .reduce((tokens, part) => {
+      if (/^\s+$/.test(part)) {
+        if (tokens.length > 0) {
+          tokens[tokens.length - 1].trailingSeparator = " ";
+        }
+        return tokens;
+      }
+
+      const separator = tokens.length === 0 ? "" : (tokens[tokens.length - 1].trailingSeparator ?? "");
+      if (tokens.length > 0) {
+        delete tokens[tokens.length - 1].trailingSeparator;
+      }
+      for (const segment of splitKoreanSoftBreakWord(part)) {
+        tokens.push({
+          separator: tokens.length === 0 ? separator : segment.separator,
+          text: segment.text,
+        });
+      }
+      return tokens;
+    }, [])
+    .map(({ separator, text }) => ({ separator, text }));
+}
+
+function splitKoreanSoftBreakWord(word) {
+  const parentheticalMatch = String(word).match(/^([가-힣]+)(\(.+)$/);
+  if (parentheticalMatch) {
+    return [
+      { separator: " ", text: parentheticalMatch[1] },
+      { separator: "", text: parentheticalMatch[2] },
+    ];
+  }
+
+  const punctuationMatch = String(word).match(/^(.+[.!?]+)([가-힣].*)$/);
+  if (!punctuationMatch) {
+    return [{ separator: " ", text: word }];
+  }
+  return [
+    { separator: " ", text: punctuationMatch[1] },
+    { separator: "", text: punctuationMatch[2] },
+  ];
+}
+
+function appendKoreanToken(line, token) {
+  return line.length > 0
+    ? `${line}${token.separator}${token.text}`
+    : token.text;
+}
+
+function koreanDialogueNameHeight(context, block, config, lineHeight) {
+  const text = block.nameText ?? block.text ?? "";
+  const width = block.nameWidth ?? block.width ?? 0;
+  const measuredWidth = measureKoreanTextWidth(context, text, { ...block, type: "character" }, config);
+  const relativeDialogueStart = (block.textX ?? KoreanLayout.dialogueIndent) - (block.x ?? 20.0);
+  const dialogueWidth = measureKoreanTextWidth(context, block.dialogueText ?? "", { ...block, type: "dialogue" }, config);
+  const occupiedLineWidth = relativeDialogueStart + dialogueWidth;
+  const usesCompressedNameHeight = measuredWidth > width &&
+    occupiedLineWidth < koreanWidth("action") - KOREAN_COMPRESSED_NAME_SHORT_LINE_SLACK;
+  return lineHeight + (usesCompressedNameHeight ? KoreanLayout.lineSpacing : 0);
+}
+
+function swiftKoreanSplitLineHeight(config) {
+  return ((config.koreanFontSize ?? 11.0) * SWIFT_KOREAN_FONT_ASCENT_DESCENT_RATIO) + KoreanLayout.lineSpacing;
+}
+
 function shouldSplitKoreanWordAfterLine(line) {
   return !/[.!?]$/.test(String(line).trim());
 }
 
-function splitKoreanWordForRemainingWidth(context, line, word, remainingWords, block, config, width) {
+function splitKoreanWordForRemainingWidth(context, line, token, remainingTokens, block, config, width) {
+  const word = token.text;
   if (!/^[가-힣]+$/.test(word) || [...word].length < 3) {
     return null;
   }
@@ -215,7 +295,7 @@ function splitKoreanWordForRemainingWidth(context, line, word, remainingWords, b
 
   for (let length = 2; length < characters.length; length += 1) {
     const head = characters.slice(0, length).join("");
-    const candidate = `${line} ${head}`;
+    const candidate = `${line}${token.separator}${head}`;
     if (measureKoreanTextWidth(context, candidate, block, config) >= width) {
       break;
     }
@@ -235,8 +315,14 @@ function splitKoreanWordForRemainingWidth(context, line, word, remainingWords, b
     tail: characters.slice(bestLength).join(""),
   };
 
-  const noSplitLineCount = countKoreanWrappedWordLines(context, [word, ...remainingWords], block, config, width);
-  const splitLineCount = countKoreanWrappedWordLines(context, [split.tail, ...remainingWords], block, config, width);
+  const noSplitLineCount = countKoreanWrappedWordLines(context, [token, ...remainingTokens], block, config, width);
+  const splitLineCount = countKoreanWrappedWordLines(
+    context,
+    [{ separator: "", text: split.tail }, ...remainingTokens],
+    block,
+    config,
+    width
+  );
   if (splitLineCount >= noSplitLineCount) {
     return null;
   }
@@ -244,19 +330,19 @@ function splitKoreanWordForRemainingWidth(context, line, word, remainingWords, b
   return split;
 }
 
-function countKoreanWrappedWordLines(context, words, block, config, width) {
+function countKoreanWrappedWordLines(context, tokens, block, config, width) {
   let count = 0;
   let line = "";
 
-  for (const word of words.filter(Boolean)) {
-    const candidate = line.length > 0 ? `${line} ${word}` : word;
+  for (const token of tokens.filter((value) => value?.text)) {
+    const candidate = appendKoreanToken(line, token);
     if (line.length === 0 || measureKoreanTextWidth(context, candidate, block, config) < width) {
       line = candidate;
       continue;
     }
 
     count += 1;
-    line = word;
+    line = token.text;
   }
 
   return count + (line.length > 0 ? 1 : 0);
@@ -312,8 +398,9 @@ function splitLongLineIfNeeded(context, text, element, config, width, height) {
 }
 
 function splitLongKoreanLineIfNeeded(context, text, block, config, width, height) {
+  const splitHeight = swiftKoreanSplitLineHeight(config);
   if (measureKoreanTextWidth(context, text, block, config) < width) {
-    return [{ text, height }];
+    return [{ text, height, splitHeight }];
   }
 
   const lines = [];
@@ -326,7 +413,7 @@ function splitLongKoreanLineIfNeeded(context, text, block, config, width, height
     }
 
     const length = Math.max(1, end - start - 1);
-    lines.push({ text: text.slice(start, start + length), height });
+    lines.push({ text: text.slice(start, start + length), height, splitHeight });
     start += length;
   }
 

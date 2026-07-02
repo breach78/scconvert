@@ -173,9 +173,9 @@ test("splits long Korean action lines across pages", () => {
             return [{ text: "filler", height: 620 }];
           }
           return [
-            { text: "line 1", height: 20 },
-            { text: "line 2", height: 20 },
-            { text: "line 3", height: 20 },
+            { text: "line 1", height: 20, splitHeight: 20.5 },
+            { text: "line 2", height: 20, splitHeight: 20.5 },
+            { text: "line 3", height: 20, splitHeight: 20.5 },
           ];
         },
       },
@@ -185,6 +185,8 @@ test("splits long Korean action lines across pages", () => {
   assert.equal(layout.pages.length, 2);
   assert.deepEqual(layout.pages[0].items.map((item) => item.text), ["filler", "line 1"]);
   assert.deepEqual(layout.pages[1].items.map((item) => item.text), ["line 2", "line 3"]);
+  assert.equal(layout.pages[0].items[1].height, 20.5);
+  assert.equal(layout.pages[1].items[1].top, KoreanLayout.marginTop + 20.5);
 });
 
 function element(type, text, extras = {}) {

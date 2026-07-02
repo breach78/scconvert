@@ -29,7 +29,7 @@ function planKoreanLayout(elements, options = {}) {
   while (index < bodyElements.length) {
     const sceneNumber = sceneNumberForElement(index, bodyElements, state);
     const block = processKoreanElement(index, bodyElements, sceneNumber, config);
-    const spacing = spacingBefore(block.type, previousElementType, state.cursorY, config);
+    const spacing = spacingBefore(block.type, previousElementType, state.cursorY);
     const nextElementMinHeight = block.type === "sceneHeading"
       ? minimumProtectedHeightAfterScene(index + block.itemsConsumed, bodyElements, config, measurer)
       : 0;
@@ -162,7 +162,7 @@ function characterNameGeometry(config) {
   };
 }
 
-function spacingBefore(currentType, previousElementType, cursorY, config) {
+function spacingBefore(currentType, previousElementType, cursorY) {
   if (isFirstLineOfPage(cursorY)) {
     return 0;
   }
@@ -170,9 +170,7 @@ function spacingBefore(currentType, previousElementType, cursorY, config) {
     return KoreanLayout.paragraphSpacing * 2.5;
   }
   if (previousElementType === "dialogue" && currentType === "dialogue") {
-    return config.koreanCharacterAlignment === "left"
-      ? KoreanLayout.lineSpacing * 2.0
-      : KoreanLayout.lineSpacing;
+    return KoreanLayout.lineSpacing;
   }
   return KoreanLayout.paragraphSpacing;
 }
@@ -210,7 +208,7 @@ function drawKoreanBlock(block, state, measurement) {
 
 function drawSplittableKoreanElement(block, state, lines) {
   for (const line of lines) {
-    const lineHeight = line.height;
+    const lineHeight = line.splitHeight ?? line.height;
 
     if (state.cursorY + lineHeight > PAGE.height - KoreanLayout.marginBottom) {
       beginNewPage(state);
@@ -232,6 +230,7 @@ function measureKoreanBlock(block, measurer, config = createDefaultConfig({ form
   if (block.type === "dialogue") {
     const nameLines = applyKoreanLineAdvances(measurer.wrapLines({
       ...block,
+      isDialogueName: true,
       text: block.nameText,
       type: "character",
       width: block.nameWidth,

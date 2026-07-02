@@ -4,6 +4,7 @@ const {
   drawPointForItem,
   effectiveAlign,
   parseRenderedCenteredHtml,
+  pdfTextForItem,
   wrapTextLines,
 } = require("../src/export/pdfkit-centered-pdf");
 
@@ -73,6 +74,40 @@ test("centers cover items using measured text width", () => {
   assert.deepEqual(
     drawPointForItem(item, { align: "center", textWidth: 24, textHeight: 18 }),
     { x: 285.6, y: 294.71 }
+  );
+});
+
+test("uses the Korean text top offset for Korean cover items", () => {
+  const item = {
+    align: null,
+    className: "korean-cover-item",
+    height: 17,
+    text: "길동",
+    top: 252.54,
+    width: 495.2,
+    x: 50,
+  };
+
+  assert.deepEqual(
+    drawPointForItem(item, { align: "center", textWidth: 24, textHeight: 17 }),
+    { x: 285.6, y: 252.78 }
+  );
+});
+
+test("maps Korean PDF CJK compatibility text without changing centered output", () => {
+  assert.equal(
+    pdfTextForItem({
+      className: "script-item korean-element element-centered",
+      text: "天下之所可畏者 唯民而已",
+    }),
+    "天下之所可畏者 唯⺠⽽已"
+  );
+  assert.equal(
+    pdfTextForItem({
+      className: "script-item element-centered",
+      text: "天下之所可畏者 唯民而已",
+    }),
+    "天下之所可畏者 唯民而已"
   );
 });
 
