@@ -1,0 +1,166 @@
+const { parseMarkdown } = require("../core/parser");
+const { planCenteredLayout } = require("../core/centered-layout");
+const { createDefaultConfig } = require("../core/layout-config");
+const { renderCenteredHtml } = require("./centered-html");
+
+const PT_TO_PX = 96 / 72;
+const REGULAR_FONT = "SansMonoCJKFinalDraft";
+const BOLD_FONT = "SansMonoCJKFinalDraft-Bold";
+
+window.scconvertExport = {
+  async renderCenteredDocument({ source, config, fontSources }) {
+    const resolvedConfig = createDefaultConfig(config);
+    await loadFontFaces(fontSources);
+    await document.fonts.ready;
+
+    const elements = parseMarkdown(source, { format: "centered" });
+    const layout = planCenteredLayout(elements, {
+      config: resolvedConfig,
+      measurer: createDomTextMeasurer(resolvedConfig),
+    });
+    const coverItems = elements.filter((element) => isCenteredCoverElement(element.type));
+    const html = renderCenteredHtml({ coverItems, layout, config: resolvedConfig, fontSources });
+
+    return {
+      html,
+      coverPages: coverItems.length > 0 ? 1 : 0,
+      bodyPages: layout.pages.length,
+      totalPages: layout.pages.length + (coverItems.length > 0 ? 1 : 0),
+    };
+  },
+};
+
+async function loadFontFaces(fontSources = {}) {
+  const pending = [];
+
+  if (fontSources.regular) {
+    pending.push(loadFontFace(REGULAR_FONT, fontSources.regular, "400"));
+  }
+
+  if (fontSources.bold) {
+    pending.push(loadFontFace(BOLD_FONT, fontSources.bold, "700"));
+  }
+
+  await Promise.all(pending);
+}
+
+async function loadFontFace(family, source, weight) {
+  const font = new FontFace(family, `url("${source}")`, {
+    style: "normal",
+    weight,
+  });
+  document.fonts.add(font);
+  await font.load();
+}
+
+function createDomTextMeasurer(config) {
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  const lineHeightCache = new Map();
+
+  return {
+    measureBlock(element, width) {
+      return this.wrapLines(element, width).reduce((sum, line) => sum + Math.ceil(line.height), 0);
+    },
+    wrapLines(element, width) {
+      const text = textForElement(element);
+      const words = text.split(/\s+/).filter(Boolean);
+      const lines = [];
+      let line = "";
+
+      for (const word of words) {
+        const candidate = line.length > 0 ? `${line} ${word}` : word;
+        if (line.length === 0 || measureTextWidth(context, candidate, element, config) <= width) {
+          line = candidate;
+          continue;
+        }
+
+        lines.push(line);
+        line = word;
+      }
+
+      if (line.length > 0) {
+        lines.push(line);
+      }
+
+      const height = lineHeightForElement(element, config, lineHeightCache);
+      return (lines.length > 0 ? lines : [""]).flatMap((value) =>
+        splitLongLineIfNeeded(context, value, element, config, width, height)
+      );
+    },
+  };
+}
+
+function splitLongLineIfNeeded(context, text, element, config, width, height) {
+  if (measureTextWidth(context, text, element, config) <= width) {
+    return [{ text, height }];
+  }
+
+  const lines = [];
+  let start = 0;
+
+  while (start < text.length) {
+    let end = start + 1;
+    while (end <= text.length && measureTextWidth(context, text.slice(start, end), element, config) <= width) {
+      end += 1;
+    }
+
+    const length = Math.max(1, end - start - 1);
+    lines.push({ text: text.slice(start, start + length), height });
+    start += length;
+  }
+
+  return lines;
+}
+
+function measureTextWidth(context, text, element, config) {
+  context.font = canvasFontForElement(element, config);
+  return context.measureText(text).width / PT_TO_PX;
+}
+
+function lineHeightForElement(element, config, cache) {
+  const key = canvasFontForElement(element, config);
+  if (cache.has(key)) {
+    return cache.get(key);
+  }
+
+  const probe = document.createElement("div");
+  probe.textContent = "Hg가";
+  probe.style.position = "absolute";
+  probe.style.visibility = "hidden";
+  probe.style.left = "-9999px";
+  probe.style.top = "-9999px";
+  probe.style.whiteSpace = "nowrap";
+  probe.style.font = key;
+  probe.style.lineHeight = "normal";
+  document.body.appendChild(probe);
+  const height = Math.ceil(probe.getBoundingClientRect().height / PT_TO_PX);
+  probe.remove();
+  cache.set(key, height);
+  return height;
+}
+
+function canvasFontForElement(element, config) {
+  const isBold =
+    element.type === "centered" ||
+    (element.type === "sceneHeading" && config.centeredIsSceneHeadingBold) ||
+    (element.type === "character" && config.centeredIsCharacterBold) ||
+    (element.type === "transition" && config.centeredIsTransitionBold);
+  const fontSizePx = config.centeredFontSize * PT_TO_PX;
+  const fontFamily = isBold
+    ? `"${BOLD_FONT}", "${REGULAR_FONT}", "Courier New", monospace`
+    : `"${REGULAR_FONT}", "Courier New", monospace`;
+
+  return `${isBold ? "700" : "400"} ${fontSizePx}px ${fontFamily}`;
+}
+
+function textForElement(element) {
+  if (element.type === "sceneHeading" || element.type === "transition") {
+    return element.text.toUpperCase();
+  }
+  return element.text;
+}
+
+function isCenteredCoverElement(type) {
+  return ["title", "revision", "date", "author", "company", "contact"].includes(type);
+}

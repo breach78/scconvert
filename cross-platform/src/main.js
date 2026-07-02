@@ -1,5 +1,15 @@
 const path = require("node:path");
 const { app, BrowserWindow } = require("electron");
+const { parseExportArgs } = require("./export/cli");
+const { exportPdfWithElectron } = require("./export/electron-pdf");
+
+let startupCommand;
+try {
+  startupCommand = parseExportArgs(process.argv);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
 
 function createMainWindow() {
   const window = new BrowserWindow({
@@ -19,7 +29,19 @@ function createMainWindow() {
   window.loadFile(path.join(__dirname, "renderer", "index.html"));
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  if (startupCommand.mode === "exportPdf") {
+    try {
+      const result = await exportPdfWithElectron(BrowserWindow, startupCommand);
+      console.log(`PDF exported: ${result.outputPath}`);
+      app.exit(0);
+    } catch (error) {
+      console.error(error);
+      app.exit(1);
+    }
+    return;
+  }
+
   createMainWindow();
 
   app.on("activate", () => {

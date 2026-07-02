@@ -5,6 +5,8 @@
   "description": "Local cross-platform Scenario Converter shell.",
   "main": "src/main.js",
   "scripts": {
+    "diagnose:pdf": "node scripts/pdf-bbox-diff.js",
+    "export:sample": "electron . --export-pdf fixtures/gildong-10.1.5-final.md /tmp/scconvert-electron-candidate.pdf --format centered",
     "start": "electron .",
     "test": "node --test",
     "verify:pdf": "bash scripts/verify-pdf-fidelity.sh"
