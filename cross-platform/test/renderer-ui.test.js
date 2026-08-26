@@ -12,8 +12,10 @@ test("renderer exposes the Swift app editor, comparison, preview, and settings s
     fs.readFile(path.join(rendererDir, "styles.css"), "utf8"),
   ]);
 
-  assert.match(html, /Editor/);
-  assert.match(html, /Settings/);
+  assert.match(html, /편집/);
+  assert.match(html, /설정/);
+  assert.doesNotMatch(html, />Editor</);
+  assert.doesNotMatch(html, />Settings</);
   assert.match(html, /파운틴 편집기/);
   assert.doesNotMatch(html, /마크다운 편집기/);
   assert.match(html, /단일/);
