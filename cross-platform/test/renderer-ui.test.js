@@ -26,6 +26,9 @@ test("renderer exposes the Swift app editor, comparison, preview, and settings s
   assert.match(html, /시나리오 포맷/);
   assert.match(html, /중앙정렬식/);
   assert.match(html, /한국식/);
+  assert.equal(html.match(/표지 제목 볼드/g)?.length, 2);
+  assert.match(html, /data-setting="centeredIsTitleBold"/);
+  assert.match(html, /data-setting="koreanIsTitleBold"/);
   assert.match(html, /트랜지션 볼드/);
   assert.match(html, /캐릭터 이름 정렬/);
   assert.match(html, /Obsidian 플러그인/);
@@ -48,6 +51,8 @@ test("renderer exposes the Swift app editor, comparison, preview, and settings s
   assert.match(script, /파운틴 편집기/);
   assert.doesNotMatch(script, /마크다운 편집기/);
   assert.match(script, /centeredShowRightSceneNumber/);
+  assert.match(script, /centeredIsTitleBold:\s*true/);
+  assert.match(script, /koreanIsTitleBold:\s*true/);
   assert.match(script, /koreanCharacterAlignment/);
   assert.match(script, /oldSource:\s*state\.oldMarkdownText/);
   assert.match(script, /chooseObsidianVault/);

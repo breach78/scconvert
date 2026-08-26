@@ -163,7 +163,7 @@ class KoreanPDFGenerator {
         for type in [ElementType.coverTitle, .coverVersion, .coverDate] {
             if let element = elements.first(where: { $0.type == type }) {
                 let fontSize: CGFloat = 11.0
-                let isBold = (type == .coverTitle)
+                let isBold = type == .coverTitle && config.koreanIsTitleBold
                 
                 let attrStr = createCoverString(text: element.text, fontSize: fontSize, isBold: isBold, align: .center, lineSpacing: 6.0)
                 let width = pageWidth - 100

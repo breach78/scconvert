@@ -56,6 +56,24 @@ test("renders Korean cover and body pages as positioned PDF HTML", () => {
   assert.match(html, /class="script-item dialogue-text [^"]*"/);
 });
 
+test("renders the Korean cover title as regular when title bold is disabled", () => {
+  const html = renderKoreanHtml({
+    config: {
+      koreanIsTitleBold: false,
+    },
+    coverItems: [
+      { type: "coverTitle", text: "길동" },
+    ],
+    layout: {
+      pageWidth: 595.2,
+      pageHeight: 841.8,
+      pages: [],
+    },
+  });
+
+  assert.match(html, /data-element-type="coverTitle" style="[^"]*font-weight: 400/);
+});
+
 test("escapes Korean screenplay text before injecting it into HTML", () => {
   const html = renderKoreanHtml({
     coverItems: [],

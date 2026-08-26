@@ -124,6 +124,11 @@ class ScenarioConverterSettingTab extends PluginSettingTab {
       }
     );
 
+    addToggle(containerEl, "표지 제목 볼드", this.plugin.settings.centeredIsTitleBold, async (value) => {
+      this.plugin.settings.centeredIsTitleBold = value;
+      await this.plugin.saveSettings();
+    });
+
     addToggle(containerEl, "씬 헤딩 볼드", this.plugin.settings.centeredIsSceneHeadingBold, async (value) => {
       this.plugin.settings.centeredIsSceneHeadingBold = value;
       await this.plugin.saveSettings();
@@ -157,6 +162,11 @@ class ScenarioConverterSettingTab extends PluginSettingTab {
         await this.plugin.saveSettings();
       }
     );
+
+    addToggle(containerEl, "표지 제목 볼드", this.plugin.settings.koreanIsTitleBold, async (value) => {
+      this.plugin.settings.koreanIsTitleBold = value;
+      await this.plugin.saveSettings();
+    });
 
     addToggle(containerEl, "씬 헤딩 볼드", this.plugin.settings.koreanIsSceneBold, async (value) => {
       this.plugin.settings.koreanIsSceneBold = value;

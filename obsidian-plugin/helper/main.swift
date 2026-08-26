@@ -2,11 +2,13 @@ import Foundation
 
 struct HelperSettings: Decodable {
     var centeredFontSize: Double?
+    var centeredIsTitleBold: Bool?
     var centeredIsCharacterBold: Bool?
     var centeredIsSceneHeadingBold: Bool?
     var centeredIsTransitionBold: Bool?
     var centeredShowRightSceneNumber: Bool?
     var koreanFontSize: Double?
+    var koreanIsTitleBold: Bool?
     var koreanIsSceneBold: Bool?
     var koreanIsCharacterBold: Bool?
     var koreanIsTransitionBold: Bool?
@@ -91,6 +93,9 @@ func apply(_ settings: HelperSettings?, to config: LayoutConfig) {
     if let value = settings.centeredFontSize {
         config.centeredFontSize = CGFloat(value)
     }
+    if let value = settings.centeredIsTitleBold {
+        config.centeredIsTitleBold = value
+    }
     if let value = settings.centeredIsCharacterBold {
         config.centeredIsCharacterBold = value
     }
@@ -105,6 +110,9 @@ func apply(_ settings: HelperSettings?, to config: LayoutConfig) {
     }
     if let value = settings.koreanFontSize {
         config.koreanFontSize = CGFloat(value)
+    }
+    if let value = settings.koreanIsTitleBold {
+        config.koreanIsTitleBold = value
     }
     if let value = settings.koreanIsSceneBold {
         config.koreanIsSceneBold = value

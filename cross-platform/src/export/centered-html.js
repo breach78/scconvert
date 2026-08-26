@@ -43,7 +43,7 @@ function renderCoverPage(items, config) {
 
   for (const item of items) {
     const isTopGroup = item.type === "title" || item.type === "revision" || item.type === "date";
-    const font = fontForCoverItem(item);
+    const font = fontForCoverItem(item, config);
     const height = config.centeredFontSize * 1.5;
     const top = isTopGroup ? topCursor : bottomCursor;
 
@@ -78,8 +78,8 @@ function renderCoverPage(items, config) {
   }, body.join("\n"));
 }
 
-function fontForCoverItem(item) {
-  const isBold = item.type === "title";
+function fontForCoverItem(item, config) {
+  const isBold = item.type === "title" && config.centeredIsTitleBold;
 
   return {
     family: isBold

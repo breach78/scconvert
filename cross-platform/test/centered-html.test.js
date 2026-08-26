@@ -96,6 +96,25 @@ test("uses the scene heading bold option for scene numbers", () => {
   assert.match(html, /class="scene-number left" style="[^"]*font-weight: 400/);
 });
 
+test("renders the centered cover title as regular when title bold is disabled", () => {
+  const html = renderCenteredHtml({
+    config: {
+      centeredIsTitleBold: false,
+    },
+    coverItems: [
+      { type: "title", text: "길동" },
+    ],
+    layout: {
+      pageWidth: 595.2,
+      pageHeight: 841.8,
+      pages: [],
+    },
+  });
+
+  assert.match(html, /data-element-type="title" style="[^"]*SansMonoCJKFinalDraft&quot;/);
+  assert.match(html, /data-element-type="title" style="[^"]*font-weight: 400/);
+});
+
 test("uses the correct Korean topic particle in centered disclaimers", () => {
   const html = renderCenteredHtml({
     coverItems: [

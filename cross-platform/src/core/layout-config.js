@@ -55,11 +55,13 @@ function createDefaultConfig(overrides = {}) {
   return {
     formatType: "centered",
     centeredFontSize: 12.0,
+    centeredIsTitleBold: true,
     centeredIsCharacterBold: true,
     centeredIsSceneHeadingBold: true,
     centeredIsTransitionBold: false,
     centeredShowRightSceneNumber: false,
     koreanFontSize: 11.0,
+    koreanIsTitleBold: true,
     koreanIsSceneBold: true,
     koreanIsCharacterBold: true,
     koreanIsTransitionBold: false,

@@ -48,7 +48,7 @@ function renderCoverPage(items, config) {
       top: topCursor,
       height,
       fontSize: 11.0,
-      isBold: type === "coverTitle",
+      isBold: type === "coverTitle" && config.koreanIsTitleBold,
       lineHeight: 17.0,
     }));
     topCursor += height + 25.0;

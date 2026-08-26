@@ -90,11 +90,8 @@ class CenteredPDFGenerator {
         var topCursor = pageHeight * 0.35
         var bottomCursor = pageHeight * 0.65
         
-        // [수정됨] 표지 폰트: 제목 포함 모두 본문 크기(12pt) Regular로 통일 ("쿨하게")
-        // 사용자가 설정한 fontSize를 그대로 따름
+        // 사용자가 설정한 fontSize와 제목 볼드 설정을 따름
         let coverFontSize: CGFloat = config.centeredFontSize
-        let coverFont = NSFont(name: regularFontName, size: coverFontSize)
-                        ?? NSFont.systemFont(ofSize: coverFontSize)
         
         for element in elements {
             if element.type == .title { titleText = element.text }
@@ -108,9 +105,17 @@ class CenteredPDFGenerator {
                 isTopGroup = false
             default: break
             }
+
+            let isTitleBold = element.type == .title && config.centeredIsTitleBold
+            let coverFontName = isTitleBold ? boldFontName : regularFontName
+            let coverFont = NSFont(name: coverFontName, size: coverFontSize)
+                            ?? NSFont.monospacedSystemFont(
+                                ofSize: coverFontSize,
+                                weight: isTitleBold ? .bold : .regular
+                            )
             
             let attrStr = NSAttributedString(string: element.text, attributes: [
-                .font: coverFont, // 모든 요소에 동일한 폰트 적용
+                .font: coverFont,
                 .paragraphStyle: centerStyle,
                 .foregroundColor: NSColor.black
             ])

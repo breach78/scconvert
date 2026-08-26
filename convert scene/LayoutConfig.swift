@@ -7,6 +7,7 @@ class LayoutConfig: ObservableObject {
     
     // MARK: - 중앙정렬식 설정
     @Published var centeredFontSize: CGFloat = 12.0
+    @Published var centeredIsTitleBold: Bool = true
     @Published var centeredIsCharacterBold: Bool = true
     @Published var centeredIsSceneHeadingBold: Bool = true
     @Published var centeredIsTransitionBold: Bool = false
@@ -14,6 +15,7 @@ class LayoutConfig: ObservableObject {
     
     // MARK: - 한국식 설정
     @Published var koreanFontSize: CGFloat = 11.0
+    @Published var koreanIsTitleBold: Bool = true
     @Published var koreanIsSceneBold: Bool = true
     @Published var koreanIsCharacterBold: Bool = true
     @Published var koreanIsTransitionBold: Bool = false
